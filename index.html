@@ -1,0 +1,3081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Databases: Complete Technical Report</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;600;700&family=Manrope:wght@300;400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0e27;
+            --bg-secondary: #12182e;
+            --bg-tertiary: #1a2137;
+            --text-primary: #e0e7ff;
+            --text-secondary: #a0aec0;
+            --accent-cyan: #00f5ff;
+            --accent-coral: #ff6b6b;
+            --accent-purple: #a78bfa;
+            --accent-green: #4ade80;
+            --border-color: rgba(0, 245, 255, 0.2);
+            --shadow-glow: 0 0 20px rgba(0, 245, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Manrope', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(0, 245, 255, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(167, 139, 250, 0.05) 0%, transparent 50%),
+                radial-gradient(circle at 40% 20%, rgba(255, 107, 107, 0.03) 0%, transparent 50%);
+            z-index: -1;
+            animation: backgroundPulse 15s ease-in-out infinite;
+        }
+
+        @keyframes backgroundPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Grid pattern overlay */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Progress bar */
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-coral));
+            width: 0%;
+            z-index: 1000;
+            transition: width 0.1s ease;
+            box-shadow: 0 0 10px var(--accent-cyan);
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 80px 20px 60px;
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.1) 0%, rgba(167, 139, 250, 0.1) 100%);
+            border-bottom: 2px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0, 245, 255, 0.1) 0%, transparent 70%);
+            animation: rotate 30s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        h1 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 1;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 30px rgba(0, 245, 255, 0.5);
+        }
+
+        .subtitle {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: clamp(1rem, 2vw, 1.3rem);
+            color: var(--text-secondary);
+            font-weight: 400;
+            position: relative;
+            z-index: 1;
+            letter-spacing: 1px;
+        }
+
+        /* Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 40px;
+            align-items: start;
+        }
+
+        /* Navigation */
+        .nav-sidebar {
+            position: sticky;
+            top: 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 25px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+            box-shadow: var(--shadow-glow);
+        }
+
+        .nav-sidebar h3 {
+            font-family: 'Rajdhani', sans-serif;
+            color: var(--accent-cyan);
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 2px solid var(--accent-cyan);
+            padding-bottom: 10px;
+        }
+
+        .nav-sidebar ul {
+            list-style: none;
+        }
+
+        .nav-sidebar li {
+            margin-bottom: 8px;
+        }
+
+        .nav-sidebar a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            display: block;
+            padding: 8px 12px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+            border-left: 2px solid transparent;
+        }
+
+        .nav-sidebar a:hover, .nav-sidebar a.active {
+            color: var(--accent-cyan);
+            background: rgba(0, 245, 255, 0.1);
+            border-left-color: var(--accent-cyan);
+            transform: translateX(5px);
+        }
+
+        /* Custom scrollbar */
+        .nav-sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .nav-sidebar::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+        }
+
+        .nav-sidebar::-webkit-scrollbar-thumb {
+            background: var(--accent-cyan);
+            border-radius: 10px;
+        }
+
+        /* Main content */
+        .content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 50px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Section styling */
+        section {
+            margin-bottom: 60px;
+            opacity: 0;
+            animation: fadeInUp 0.8s ease forwards;
+        }
+
+        section:nth-child(even) {
+            animation-delay: 0.1s;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h2 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 2.2rem;
+            color: var(--accent-cyan);
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-left: 4px solid var(--accent-coral);
+            padding-left: 20px;
+            position: relative;
+        }
+
+        h2::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 0;
+            width: 60px;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-cyan), transparent);
+        }
+
+        h3 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.6rem;
+            color: var(--accent-purple);
+            margin: 30px 0 15px;
+            font-weight: 600;
+        }
+
+        h4 {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.3rem;
+            color: var(--accent-green);
+            margin: 20px 0 10px;
+            font-weight: 600;
+        }
+
+        p {
+            margin-bottom: 15px;
+            color: var(--text-primary);
+            font-size: 1.05rem;
+        }
+
+        /* Lists */
+        ul, ol {
+            margin: 20px 0 20px 30px;
+            color: var(--text-primary);
+        }
+
+        li {
+            margin-bottom: 10px;
+            padding-left: 10px;
+        }
+
+        ul li::marker {
+            color: var(--accent-cyan);
+        }
+
+        /* Code blocks */
+        pre {
+            background: var(--bg-tertiary);
+            border: 1px solid rgba(0, 245, 255, 0.3);
+            border-radius: 10px;
+            padding: 25px;
+            overflow-x: auto;
+            margin: 25px 0;
+            position: relative;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        pre::before {
+            content: 'CODE';
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.7rem;
+            color: var(--accent-cyan);
+            opacity: 0.5;
+            letter-spacing: 2px;
+        }
+
+        code {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.95rem;
+            color: var(--accent-green);
+            line-height: 1.6;
+        }
+
+        pre code {
+            display: block;
+            white-space: pre;
+        }
+
+        p code, li code {
+            background: rgba(0, 245, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            border: 1px solid rgba(0, 245, 255, 0.2);
+        }
+
+        /* Info boxes */
+        .info-box {
+            background: rgba(0, 245, 255, 0.05);
+            border-left: 4px solid var(--accent-cyan);
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .info-box::before {
+            content: '💡';
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 2rem;
+            opacity: 0.3;
+        }
+
+        .warning-box {
+            background: rgba(255, 107, 107, 0.05);
+            border-left: 4px solid var(--accent-coral);
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .warning-box::before {
+            content: '⚠️';
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 2rem;
+            opacity: 0.3;
+        }
+
+        .success-box {
+            background: rgba(74, 222, 128, 0.05);
+            border-left: 4px solid var(--accent-green);
+            padding: 20px;
+            margin: 25px 0;
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .success-box::before {
+            content: '✓';
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 2rem;
+            opacity: 0.3;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 25px 0;
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        th {
+            background: linear-gradient(135deg, rgba(0, 245, 255, 0.2), rgba(167, 139, 250, 0.2));
+            color: var(--accent-cyan);
+            padding: 15px;
+            text-align: left;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        td {
+            padding: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        tr:hover {
+            background: rgba(0, 245, 255, 0.05);
+        }
+
+        /* Collapsible sections */
+        .collapsible {
+            background: rgba(0, 245, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin: 20px 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .collapsible:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 245, 255, 0.2);
+        }
+
+        .collapsible-header {
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 1.2rem;
+            padding: 18px 25px;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        .collapsible-header::after {
+            content: '▼';
+            transition: transform 0.3s ease;
+            font-size: 0.8rem;
+        }
+
+        .collapsible.active .collapsible-header::after {
+            transform: rotate(180deg);
+        }
+
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .collapsible.active .collapsible-content {
+            max-height: 5000px;
+        }
+
+        .collapsible-content-inner {
+            padding: 0 25px 25px;
+        }
+
+        /* Badge */
+        .badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: var(--bg-primary);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin: 0 5px 5px 0;
+            font-family: 'Rajdhani', sans-serif;
+            letter-spacing: 0.5px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-sidebar {
+                position: relative;
+                top: 0;
+                max-height: none;
+            }
+
+            .content {
+                padding: 30px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+
+            h2 {
+                font-size: 1.6rem;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            pre {
+                padding: 15px;
+            }
+        }
+
+        /* Syntax highlighting */
+        .keyword { color: #ff79c6; }
+        .string { color: #f1fa8c; }
+        .comment { color: #6272a4; }
+        .function { color: #50fa7b; }
+        .number { color: #bd93f9; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+            margin-top: 60px;
+            font-size: 0.9rem;
+        }
+
+        footer a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+
+        footer a:hover {
+            color: var(--accent-purple);
+        }
+
+        /* Scroll to top button */
+        .scroll-top {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            color: var(--bg-primary);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(0, 245, 255, 0.4);
+            font-size: 1.5rem;
+            z-index: 999;
+        }
+
+        .scroll-top.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .scroll-top:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 245, 255, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div class="progress-bar" id="progressBar"></div>
+
+    <header>
+        <h1>Vector Databases</h1>
+        <p class="subtitle">Architecture, Internals, Scaling & Real-World Interview Problems</p>
+        <p class="subtitle" style="margin-top: 10px; font-size: 0.9rem;">A Progressive Learning + Interview Preparation Guide for AI/ML Architects & Solution Engineers</p>
+    </header>
+
+    <div class="container">
+        <nav class="nav-sidebar">
+            <h3>Navigation</h3>
+            <ul>
+                <li><a href="#introduction">Introduction</a></li>
+                <li><a href="#why-vector-dbs">Why Vector DBs</a></li>
+                <li><a href="#core-concepts">Core Concepts</a></li>
+                <li><a href="#architecture">Architecture</a></li>
+                <li><a href="#index-types">Index Types</a></li>
+                <li><a href="#storage-retrieval">Storage & Retrieval</a></li>
+                <li><a href="#scaling">Scaling</a></li>
+                <li><a href="#consistency">Consistency Models</a></li>
+                <li><a href="#hybrid-search">Hybrid Search</a></li>
+                <li><a href="#performance">Cost & Performance</a></li>
+                <li><a href="#comparison">DB Comparison</a></li>
+                <li><a href="#design-questions">Design Questions</a></li>
+                <li><a href="#interview-questions">Interview Questions</a></li>
+                <li><a href="#code-examples">Code Examples</a></li>
+                <li><a href="#system-design">System Design</a></li>
+                <li><a href="#cheat-sheet">Cheat Sheet</a></li>
+                <li><a href="#personal-notes">Personal Notes</a></li>
+                <li><a href="#mcqs">MCQ Quiz</a></li>
+                <li><a href="#exercises">Hands-on Exercises</a></li>
+            </ul>
+        </nav>
+
+        <main class="content">
+            <section id="introduction">
+                <h2>1. Introduction</h2>
+                <p>Vector databases store <strong>high-dimensional embeddings</strong> (vectors), enabling <em>semantic search</em>, <em>RAG (Retrieval-Augmented Generation)</em>, <em>recommendation systems</em>, <em>image/audio similarity</em>, and <em>agent memory</em>.</p>
+                <p>Unlike RDBMS that perform <em>exact equality</em> matches, vector databases execute <strong>approximate nearest neighbor (ANN)</strong> searches in high-dimensional spaces.</p>
+                
+                <div class="info-box">
+                    <strong>Key Insight:</strong> Vector databases bridge the gap between unstructured data (text, images, audio) and machine learning by representing semantic meaning as numerical vectors, enabling similarity-based retrieval at scale.
+                </div>
+            </section>
+
+            <section id="why-vector-dbs">
+                <h2>2. Why Vector Databases?</h2>
+                
+                <h3>Traditional Databases Fail For:</h3>
+                <ul>
+                    <li>Meaningful semantic similarity searches</li>
+                    <li>High-dimensional search operations (512/768/2048 dimensions)</li>
+                    <li>Billion-scale vector collections</li>
+                    <li>Real-time dynamic updates with low latency</li>
+                    <li>ANN search with tunable accuracy-speed tradeoffs</li>
+                </ul>
+
+                <h3>Vector DBs Provide:</h3>
+                <ul>
+                    <li><strong>HNSW / IVF / PQ</strong> indexing algorithms</li>
+                    <li><strong>Approximate search</strong> with configurable precision</li>
+                    <li><strong>Metadata filtering</strong> capabilities</li>
+                    <li><strong>Hybrid search</strong> (vector + keyword)</li>
+                    <li><strong>Scale-out</strong> horizontal clustering</li>
+                    <li><strong>RAG-ready</strong> functionality out-of-the-box</li>
+                </ul>
+
+                <div class="success-box">
+                    <strong>Real-World Impact:</strong> Vector databases reduce semantic search latency from seconds to milliseconds, enabling production AI applications like conversational agents, recommendation engines, and content discovery systems.
+                </div>
+            </section>
+
+            <section id="core-concepts">
+                <h2>3. Core Concepts</h2>
+
+                <h3>3.1 Vector Embeddings</h3>
+                <p>Numerical representations of text, images, or audio data:</p>
+                <ul>
+                    <li><strong>Dimensionality:</strong> 128–4096 (common: 384, 768, 1536)</li>
+                    <li><strong>Data Type:</strong> Typically float32 or float16</li>
+                    <li><strong>Generation:</strong> Pre-trained models (BERT, OpenAI, Cohere)</li>
+                    <li><strong>Properties:</strong> Similar content → similar vectors</li>
+                </ul>
+
+                <h3>3.2 Distance Metrics</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Formula</th>
+                            <th>Use Case</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Cosine Similarity</strong></td>
+                            <td>1 - (A·B) / (||A|| ||B||)</td>
+                            <td>Text embeddings, normalized vectors</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Dot Product</strong></td>
+                            <td>A·B</td>
+                            <td>When magnitude matters</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Euclidean (L2)</strong></td>
+                            <td>√Σ(ai - bi)²</td>
+                            <td>Image embeddings, spatial data</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Manhattan (L1)</strong></td>
+                            <td>Σ|ai - bi|</td>
+                            <td>Sparse vectors, lower compute</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>3.3 Indexing Necessity</h3>
+                <p>Without indexing, vector search requires O(n) linear scans. For 100M vectors with 768 dimensions:</p>
+                <ul>
+                    <li><strong>Brute Force:</strong> ~30 seconds per query</li>
+                    <li><strong>With HNSW Index:</strong> ~5-20 milliseconds</li>
+                    <li><strong>Speedup:</strong> 1000-6000x faster</li>
+                </ul>
+            </section>
+
+            <section id="architecture">
+                <h2>4. Architectural Internals</h2>
+                
+                <div class="warning-box">
+                    <strong>Interview Expectation:</strong> You must articulate the complete data flow, not just component names. Explain how writes become searchable and how queries traverse the system.
+                </div>
+
+                <h3>4.1 Core Components</h3>
+                <ul>
+                    <li><strong>Frontend API:</strong> Query interface (gRPC/REST)</li>
+                    <li><strong>Router:</strong> Directs queries to appropriate partitions/shards</li>
+                    <li><strong>Index Nodes:</strong> Execute ANN search operations</li>
+                    <li><strong>Storage Nodes:</strong> Persist vectors and metadata</li>
+                    <li><strong>Index Builder:</strong> Asynchronous index construction/updates</li>
+                    <li><strong>Background Compaction:</strong> Merge segments, optimize storage</li>
+                </ul>
+
+                <h3>4.2 Write Path</h3>
+                <pre><code>Client Request
+    ↓
+Router (shard selection)
+    ↓
+Storage Node
+    ↓
+Write-Ahead Log (WAL) ← Durability
+    ↓
+Vector Store (append to segment)
+    ↓
+Background Index Build (async)
+    ↓
+Index becomes searchable</code></pre>
+
+                <h3>4.3 Read/Search Path</h3>
+                <pre><code>Client Query + Embedding
+    ↓
+Router (partition routing)
+    ↓
+Query Coordinator (scatter-gather)
+    ↓
+Parallel ANN Index Search (per shard)
+    ↓
+Candidate Retrieval (top-k per shard)
+    ↓
+Global Re-ranking & Merge
+    ↓
+(Optional) Metadata Filtering
+    ↓
+Return Final Top-K Results</code></pre>
+
+                <h3>4.4 Re-ranking Strategy</h3>
+                <p>Vector databases return approximate results. Production systems often employ:</p>
+                <ul>
+                    <li><strong>Stage 1:</strong> Fast ANN retrieval (top-100 candidates)</li>
+                    <li><strong>Stage 2:</strong> Exact distance computation on candidates</li>
+                    <li><strong>Stage 3:</strong> Cross-encoder re-ranking for final top-k</li>
+                    <li><strong>Result:</strong> Better accuracy with controlled latency</li>
+                </ul>
+            </section>
+
+            <section id="index-types">
+                <h2>5. Index Types</h2>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">5.1 Brute Force (Flat Index)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p><strong>Algorithm:</strong> Exhaustive linear scan</p>
+                            <p><strong>Complexity:</strong> O(n) - checks every vector</p>
+                            <p><strong>Pros:</strong></p>
+                            <ul>
+                                <li>100% recall (exact search)</li>
+                                <li>No index build time</li>
+                                <li>Simple implementation</li>
+                            </ul>
+                            <p><strong>Cons:</strong></p>
+                            <ul>
+                                <li>Extremely slow for large datasets (&gt;100K vectors)</li>
+                                <li>Doesn't scale</li>
+                            </ul>
+                            <p><strong>Use Case:</strong> Only for very small datasets (&lt;10K vectors) or ground truth validation</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">5.2 HNSW (Hierarchical Navigable Small World)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p><strong>Algorithm:</strong> Multi-layer proximity graph with greedy search</p>
+                            <p><strong>Complexity:</strong> O(log n) search, O(n log n) build</p>
+                            
+                            <h4>How It Works:</h4>
+                            <ol>
+                                <li><strong>Layer Structure:</strong> Multiple layers of graphs (like skip lists)</li>
+                                <li><strong>Top Layer:</strong> Sparse long-range connections for coarse navigation</li>
+                                <li><strong>Bottom Layer:</strong> Dense short-range connections for fine-grained search</li>
+                                <li><strong>Search:</strong> Start at top, greedily move to nearest neighbor, descend layers</li>
+                            </ol>
+
+                            <h4>Key Parameters:</h4>
+                            <ul>
+                                <li><code>M</code> (16-48): Connections per node → controls recall vs memory</li>
+                                <li><code>efConstruction</code> (100-400): Build-time search depth → higher = better quality</li>
+                                <li><code>efSearch</code> (64-512): Query-time search depth → higher = better recall</li>
+                            </ul>
+
+                            <p><strong>Pros:</strong></p>
+                            <ul>
+                                <li>Sub-millisecond latency (typically 1-20ms)</li>
+                                <li>High recall (&gt;95% with proper tuning)</li>
+                                <li>Excellent for production workloads</li>
+                                <li>Supports dynamic updates</li>
+                            </ul>
+
+                            <p><strong>Cons:</strong></p>
+                            <ul>
+                                <li>High memory consumption (~1.5-3x raw vector size)</li>
+                                <li>Index build is slow for large datasets</li>
+                            </ul>
+
+                            <p><strong>Used By:</strong> Pinecone, Qdrant, Weaviate, Milvus, Chroma</p>
+
+                            <div class="info-box">
+                                <strong>Production Tip:</strong> HNSW is the default choice for most production systems. Start with M=16, efConstruction=200, efSearch=100 and tune based on your latency/recall requirements.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">5.3 IVF (Inverted File Index)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p><strong>Algorithm:</strong> Cluster-based partitioning</p>
+                            
+                            <h4>How It Works:</h4>
+                            <ol>
+                                <li><strong>Training Phase:</strong> k-means clustering of all vectors</li>
+                                <li><strong>Index Phase:</strong> Assign each vector to nearest cluster centroid</li>
+                                <li><strong>Search Phase:</strong> Find nearest centroids, search only those clusters</li>
+                            </ol>
+
+                            <h4>Key Parameters:</h4>
+                            <ul>
+                                <li><code>nlist</code> (100-65536): Number of clusters</li>
+                                <li><code>nprobe</code> (1-nlist): Clusters to search at query time</li>
+                            </ul>
+
+                            <p><strong>Pros:</strong></p>
+                            <ul>
+                                <li>Lower memory than HNSW</li>
+                                <li>Good for large static datasets</li>
+                                <li>Scales well with GPU acceleration</li>
+                            </ul>
+
+                            <p><strong>Cons:</strong></p>
+                            <ul>
+                                <li>Requires training phase (expensive for large datasets)</li>
+                                <li>Lower recall than HNSW at same speed</li>
+                                <li>Poor for dynamic updates (requires re-clustering)</li>
+                            </ul>
+
+                            <p><strong>Used By:</strong> FAISS, Milvus (as an option)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">5.4 PQ (Product Quantization)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p><strong>Algorithm:</strong> Vector compression through quantization</p>
+                            
+                            <h4>How It Works:</h4>
+                            <ol>
+                                <li><strong>Split:</strong> Divide 768-dim vector into 12 sub-vectors of 64 dims each</li>
+                                <li><strong>Quantize:</strong> Replace each sub-vector with nearest centroid ID (1 byte)</li>
+                                <li><strong>Storage:</strong> 768 floats (3KB) → 12 bytes (256x compression!)</li>
+                                <li><strong>Search:</strong> Use lookup tables for fast distance approximation</li>
+                            </ol>
+
+                            <h4>Compression Ratio:</h4>
+                            <ul>
+                                <li><strong>Original:</strong> 768 dims × 4 bytes = 3,072 bytes</li>
+                                <li><strong>With PQ8:</strong> 768/64 × 1 byte = 12 bytes</li>
+                                <li><strong>Compression:</strong> 256x smaller</li>
+                            </ul>
+
+                            <p><strong>Pros:</strong></p>
+                            <ul>
+                                <li>Massive storage reduction (up to 97%)</li>
+                                <li>Fits more vectors in RAM</li>
+                                <li>Enables billion-scale on single machine</li>
+                            </ul>
+
+                            <p><strong>Cons:</strong></p>
+                            <ul>
+                                <li>Recall degradation (~5-10%)</li>
+                                <li>Not suitable for high-precision requirements</li>
+                            </ul>
+
+                            <p><strong>Used By:</strong> FAISS, Milvus, often combined with IVF</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">5.5 Hybrid Indexes (IVF + HNSW + PQ)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p>Enterprise vector databases combine multiple techniques:</p>
+                            <ul>
+                                <li><strong>IVF:</strong> Coarse partitioning</li>
+                                <li><strong>PQ:</strong> Compression within partitions</li>
+                                <li><strong>HNSW:</strong> Graph-based refinement</li>
+                            </ul>
+                            <p>This provides the best balance of speed, memory, and accuracy.</p>
+                            
+                            <div class="success-box">
+                                <strong>Production Pattern:</strong> Use IVF-PQ for filtering candidates (fast, memory-efficient), then HNSW graph for refinement (high recall). This is how systems like Pinecone and Weaviate achieve both scale and speed.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="storage-retrieval">
+                <h2>6. Storage, Retrieval & Query Execution</h2>
+
+                <h3>6.1 Storage Architecture</h3>
+                <ul>
+                    <li><strong>Columnar Format:</strong> Separate storage for vectors, IDs, metadata</li>
+                    <li><strong>Segment-based:</strong> Data organized in immutable segments (like Lucene)</li>
+                    <li><strong>Blob Store:</strong> Large vector segments stored in S3/GCS/Azure Blob</li>
+                    <li><strong>WAL (Write-Ahead Log):</strong> Durability for recent writes</li>
+                    <li><strong>Snapshots:</strong> Periodic checkpoints for fast recovery</li>
+                </ul>
+
+                <h3>6.2 Query Execution Pipeline</h3>
+                <ol>
+                    <li><strong>Embedding Generation:</strong> Convert query text to vector (1-50ms)</li>
+                    <li><strong>Index Selection:</strong> Choose appropriate index based on query type</li>
+                    <li><strong>Candidate Retrieval:</strong> ANN search returns top-100 to top-1000 candidates</li>
+                    <li><strong>Metadata Filtering:</strong> Apply WHERE conditions (if any)</li>
+                    <li><strong>Re-ranking:</strong> Exact distance computation on filtered candidates</li>
+                    <li><strong>Return Top-K:</strong> Final result set (typically k=5-20)</li>
+                </ol>
+
+                <h3>6.3 Query Optimization Techniques</h3>
+                <div class="info-box">
+                    <strong>Filter Early vs Filter Late:</strong>
+                    <ul>
+                        <li><strong>Pre-filtering:</strong> Apply metadata filters before ANN search (better when filters are selective)</li>
+                        <li><strong>Post-filtering:</strong> ANN search first, then filter (better when filters are broad)</li>
+                        <li><strong>Hybrid:</strong> Use bitmap indexes to combine both approaches</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section id="scaling">
+                <h2>7. Scaling Vector Databases</h2>
+
+                <h3>7.1 Horizontal Scaling</h3>
+                <p>Partition vectors across multiple nodes. Each node handles a subset of the vector space.</p>
+
+                <h3>7.2 Sharding Strategies</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Strategy</th>
+                            <th>How It Works</th>
+                            <th>Pros</th>
+                            <th>Cons</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Hash-based</strong></td>
+                            <td>hash(vector_id) % num_shards</td>
+                            <td>Even distribution, simple</td>
+                            <td>Ignores vector locality</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Range-based</strong></td>
+                            <td>Partition by ID ranges</td>
+                            <td>Sequential access friendly</td>
+                            <td>Risk of hot shards</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vector-cluster</strong></td>
+                            <td>Cluster similar vectors together</td>
+                            <td>Best query performance, locality-aware</td>
+                            <td>Complex, requires rebalancing</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="success-box">
+                    <strong>Best Practice:</strong> Use vector-cluster-based sharding for production. Similar vectors co-located on same shard = fewer cross-shard queries = lower latency.
+                </div>
+
+                <h3>7.3 Replication</h3>
+                <ul>
+                    <li><strong>Write Replicas:</strong> Synchronous replication for durability</li>
+                    <li><strong>Read Replicas:</strong> Asynchronous replication for scaling reads</li>
+                    <li><strong>Typical Setup:</strong> 3 replicas (1 primary + 2 secondaries)</li>
+                </ul>
+
+                <h3>7.4 Failure Handling</h3>
+                <ol>
+                    <li><strong>Detection:</strong> Heartbeat monitoring (2-5 second intervals)</li>
+                    <li><strong>Failover:</strong> Raft/Paxos-based leader election</li>
+                    <li><strong>Recovery:</strong> WAL replay + segment rebuild from snapshot</li>
+                    <li><strong>Rebalancing:</strong> Automatic shard migration to new nodes</li>
+                </ol>
+
+                <h3>7.5 Scaling Considerations</h3>
+                <p><strong>When to scale out:</strong></p>
+                <ul>
+                    <li>Query latency &gt; SLA (e.g., p99 &gt; 100ms)</li>
+                    <li>Memory usage &gt; 80% of available RAM</li>
+                    <li>CPU utilization consistently &gt; 70%</li>
+                    <li>Index build time impacting write throughput</li>
+                </ul>
+            </section>
+
+            <section id="consistency">
+                <h2>8. Consistency Models</h2>
+
+                <h3>Strong Consistency</h3>
+                <ul>
+                    <li>All replicas acknowledge write before success</li>
+                    <li>Guarantees: Read after write returns latest data</li>
+                    <li>Trade-off: Higher latency (typically 2-3x slower)</li>
+                    <li>Use case: Financial data, critical systems</li>
+                </ul>
+
+                <h3>Eventual Consistency</h3>
+                <ul>
+                    <li>Write acknowledged by primary, replicated asynchronously</li>
+                    <li>Guarantees: Eventually all replicas converge</li>
+                    <li>Trade-off: Possible stale reads (typically &lt;100ms staleness)</li>
+                    <li>Use case: RAG applications, recommendation systems</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>RAG Insight:</strong> Most RAG applications work perfectly with eventual consistency. Document updates don't need immediate visibility across all replicas. This allows for much higher throughput.
+                </div>
+
+                <h3>Tunable Consistency (Cassandra-style)</h3>
+                <p>Some vector DBs allow per-query consistency levels:</p>
+                <ul>
+                    <li><code>ONE</code>: Read from any replica (fastest, least consistent)</li>
+                    <li><code>QUORUM</code>: Read from majority (balanced)</li>
+                    <li><code>ALL</code>: Read from all replicas (slowest, most consistent)</li>
+                </ul>
+            </section>
+
+            <section id="hybrid-search">
+                <h2>9. Metadata Filtering + Hybrid Search</h2>
+
+                <div class="warning-box">
+                    <strong>Critical Interview Topic:</strong> Understanding how metadata filtering interacts with ANN search is essential. This is where many candidates fail to demonstrate depth.
+                </div>
+
+                <h3>What is Hybrid Search?</h3>
+                <p><strong>Hybrid Search = Vector Similarity + Keyword Matching + Metadata Constraints</strong></p>
+
+                <h3>Example Query</h3>
+                <pre><code>Find hotels semantically similar to "quiet beach resort"
+WHERE rating > 4.5 
+  AND location = 'Kerala'
+  AND price < 200
+ORDER BY semantic_similarity DESC
+LIMIT 10</code></pre>
+
+                <h3>Implementation Approaches</h3>
+
+                <h4>Approach 1: Post-Filtering</h4>
+                <ol>
+                    <li>Execute ANN search, retrieve top-1000 candidates</li>
+                    <li>Filter candidates by metadata constraints</li>
+                    <li>Return top-k after filtering</li>
+                </ol>
+                <p><strong>Problem:</strong> If filters are highly selective, you might end up with 0-5 results from 1000 candidates.</p>
+
+                <h4>Approach 2: Pre-Filtering</h4>
+                <ol>
+                    <li>Apply metadata filters first (using bitmap/inverted index)</li>
+                    <li>Execute ANN search only on filtered subset</li>
+                    <li>Return top-k</li>
+                </ol>
+                <p><strong>Problem:</strong> ANN indexes work best with full dataset. Small filtered sets may have poor index performance.</p>
+
+                <h4>Approach 3: Hybrid (Best)</h4>
+                <ol>
+                    <li>Build bitmap indexes for metadata fields</li>
+                    <li>During ANN traversal, check bitmap at each step</li>
+                    <li>Skip candidates that don't match metadata</li>
+                    <li>Continue until k valid results found</li>
+                </ol>
+                <p><strong>Advantage:</strong> Efficient for both selective and broad filters.</p>
+
+                <h3>Keyword + Vector Combination</h3>
+                <p>For text search, combine BM25 (keyword) and vector scores:</p>
+                <pre><code>final_score = α × vector_score + (1-α) × bm25_score
+
+where α ∈ [0, 1] is the weighting factor</code></pre>
+
+                <p>Typical values:</p>
+                <ul>
+                    <li><strong>α = 0.7:</strong> Emphasize semantic similarity</li>
+                    <li><strong>α = 0.5:</strong> Equal weight</li>
+                    <li><strong>α = 0.3:</strong> Emphasize keyword matching</li>
+                </ul>
+
+                <div class="success-box">
+                    <strong>Production Tip:</strong> Make α a query-time parameter. Different use cases need different balances. E-commerce might prefer keywords (exact matches), while content discovery prefers semantic.
+                </div>
+            </section>
+
+            <section id="performance">
+                <h2>10. Cost, Latency, and Memory Internals</h2>
+
+                <h3>10.1 Latency Drivers</h3>
+                <ul>
+                    <li><strong>Vector Dimensionality:</strong> 384 dims = ~2ms, 1536 dims = ~8ms</li>
+                    <li><strong>Dataset Size:</strong> log(n) for HNSW, but constants matter</li>
+                    <li><strong>Index Type:</strong> HNSW &lt; IVF &lt; Flat</li>
+                    <li><strong>HNSW Parameters:</strong> Higher efSearch = more accurate but slower</li>
+                    <li><strong>Metadata Filters:</strong> Can add 5-50ms depending on selectivity</li>
+                    <li><strong>Network:</strong> Cross-AZ adds 1-3ms, cross-region 20-100ms</li>
+                </ul>
+
+                <h3>10.2 Memory Usage Calculation</h3>
+                <p><strong>Example: 100M vectors, 768 dimensions, float32</strong></p>
+                <pre><code>Raw Vector Storage:
+100M × 768 × 4 bytes = 307.2 GB
+
+HNSW Index Overhead:
+~1.5-2x raw size = 460-614 GB additional
+
+Total RAM Required:
+~770-920 GB
+
+With PQ8 Compression:
+Vectors: 100M × (768/64) × 1 byte = 1.2 GB
+Index: ~2 GB
+Total: ~3-4 GB (230x reduction!)</code></pre>
+
+                <div class="warning-box">
+                    <strong>Interview Question:</strong> "How do you store billions of vectors efficiently?"
+                    <br><br>
+                    <strong>Answer:</strong> 
+                    <ul>
+                        <li>Use Product Quantization (PQ) for 100-256x compression</li>
+                        <li>Switch to float16 or int8 quantization (2-4x reduction)</li>
+                        <li>Use disk-based indexes (Vamana, DiskANN) for cold data</li>
+                        <li>Implement tiered storage (hot in RAM, warm on SSD, cold in blob store)</li>
+                        <li>Horizontal sharding across nodes</li>
+                    </ul>
+                </div>
+
+                <h3>10.3 Throughput Optimization</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Technique</th>
+                            <th>Impact</th>
+                            <th>Trade-off</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Batch queries</td>
+                            <td>3-5x throughput increase</td>
+                            <td>Higher latency per query</td>
+                        </tr>
+                        <tr>
+                            <td>GPU acceleration</td>
+                            <td>10-100x for brute force, 2-5x for IVF</td>
+                            <td>Cost, complexity</td>
+                        </tr>
+                        <tr>
+                            <td>SIMD instructions</td>
+                            <td>2-4x speedup</td>
+                            <td>CPU-dependent</td>
+                        </tr>
+                        <tr>
+                            <td>Query caching</td>
+                            <td>Sub-ms for repeated queries</td>
+                            <td>Memory, staleness</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>10.4 Cost Analysis</h3>
+                <p><strong>Scenario: 50M documents, 768-dim embeddings, 1000 QPS</strong></p>
+                <pre><code>Option 1: HNSW in RAM
+- RAM needed: ~400 GB
+- Instances: 4 × r5.8xlarge (256 GB each)
+- Cost: ~$6,500/month
+
+Option 2: IVF-PQ Compressed
+- RAM needed: ~50 GB
+- Instances: 2 × r5.2xlarge (64 GB each)
+- Cost: ~$1,200/month
+
+Savings: 81% cost reduction
+Trade-off: ~5% recall decrease, +2ms latency</code></pre>
+            </section>
+
+            <section id="comparison">
+                <h2>11. Vector DB vs Elasticsearch vs RDBMS</h2>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Vector DB</th>
+                            <th>Elasticsearch</th>
+                            <th>RDBMS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Primary Use</strong></td>
+                            <td>Semantic similarity</td>
+                            <td>Keyword search</td>
+                            <td>Transactional data</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Vector Search</strong></td>
+                            <td>Native, optimized</td>
+                            <td>Plugin, slower</td>
+                            <td>Not supported</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ANN Algorithms</strong></td>
+                            <td>HNSW, IVF, PQ</td>
+                            <td>Basic HNSW</td>
+                            <td>None</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Latency (100M docs)</strong></td>
+                            <td>5-20ms</td>
+                            <td>50-200ms</td>
+                            <td>N/A</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Keyword Search</strong></td>
+                            <td>Basic</td>
+                            <td>Excellent (BM25)</td>
+                            <td>Limited (LIKE)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Hybrid Search</strong></td>
+                            <td>Optimized</td>
+                            <td>Good</td>
+                            <td>Not supported</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Scale (vectors)</strong></td>
+                            <td>Billions</td>
+                            <td>Millions</td>
+                            <td>N/A</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>RAG, recommendations, image search</td>
+                            <td>Log analysis, text search</td>
+                            <td>Business logic, ACID</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="info-box">
+                    <strong>When to Use What:</strong>
+                    <ul>
+                        <li><strong>Vector DB:</strong> Primary use case involves semantic similarity (RAG, recommendations)</li>
+                        <li><strong>Elasticsearch:</strong> Primarily keyword search with occasional vector search</li>
+                        <li><strong>RDBMS:</strong> Transactional workloads, complex joins, ACID requirements</li>
+                        <li><strong>Hybrid:</strong> Use vector DB + Elasticsearch together for best of both worlds</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section id="design-questions">
+                <h2>12. Practical Design Questions</h2>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Q1: Design a vector DB for 200M documents</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Requirements Clarification:</h4>
+                            <ul>
+                                <li>QPS: 10,000 queries per second</li>
+                                <li>Latency SLA: p99 < 50ms</li>
+                                <li>Embedding: 768 dimensions, float32</li>
+                                <li>Updates: 1% per day (2M documents)</li>
+                            </ul>
+
+                            <h4>Design Decisions:</h4>
+                            <ol>
+                                <li><strong>Index Type:</strong> HNSW (best latency/recall)</li>
+                                <li><strong>Compression:</strong> PQ8 to reduce 200M × 3KB = 600GB → 2.5GB</li>
+                                <li><strong>Sharding:</strong> 20 shards (10M vectors each) using vector-cluster partitioning</li>
+                                <li><strong>Replication:</strong> 3x replication (1 primary + 2 replicas per shard)</li>
+                                <li><strong>Hardware:</strong> 60 nodes total (20 shards × 3 replicas), r5.xlarge (32GB RAM, 4 vCPU)</li>
+                            </ol>
+
+                            <h4>Architecture:</h4>
+                            <pre><code>Load Balancer
+    ↓
+API Gateway (query routing)
+    ↓
+Query Coordinators (8 instances) → scatter-gather
+    ↓
+Index Nodes (60 instances) → HNSW search
+    ↓
+Storage Nodes (S3) → WAL + segments
+    ↓
+Background Index Builder → async rebuild</code></pre>
+
+                            <h4>Index Build Strategy:</h4>
+                            <ul>
+                                <li>Offline bulk build: Use high-memory instances, build HNSW in parallel</li>
+                                <li>Incremental updates: Buffer in WAL, rebuild segment when 100K updates accumulate</li>
+                                <li>Zero-downtime: Blue-green deployment with routing switch</li>
+                            </ul>
+
+                            <h4>Capacity Planning:</h4>
+                            <pre><code>Per Shard:
+- Compressed vectors: 10M × 12 bytes = 120 MB
+- HNSW index: ~180 MB
+- Metadata: ~50 MB
+- Total: ~350 MB per shard
+
+Per Node (1 shard, 1 replica):
+- RAM usage: ~400 MB (well within 32GB)
+- CPU: ~15% at 500 QPS
+- Network: ~100 Mbps
+
+Scaling Headroom: 80x current capacity</code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Q2: Search latency increased from 20ms → 300ms. What happened?</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Systematic Debugging Approach:</h4>
+                            
+                            <h4>1. Check HNSW Parameters</h4>
+                            <ul>
+                                <li>Was <code>efSearch</code> recently increased? (common during tuning)</li>
+                                <li>Higher efSearch = more graph traversal = higher latency</li>
+                                <li><strong>Fix:</strong> Reduce efSearch or use adaptive tuning</li>
+                            </ul>
+
+                            <h4>2. Hot Shard Detection</h4>
+                            <ul>
+                                <li>Check query distribution across shards</li>
+                                <li>One shard getting 10x traffic = queueing delay</li>
+                                <li><strong>Fix:</strong> Re-shard, use consistent hashing</li>
+                            </ul>
+
+                            <h4>3. Node Imbalance</h4>
+                            <ul>
+                                <li>Some shards larger due to poor partitioning</li>
+                                <li>Large shard = more vectors to search = higher latency</li>
+                                <li><strong>Fix:</strong> Rebalance shards to equal sizes</li>
+                            </ul>
+
+                            <h4>4. Metadata Filter Too Strict</h4>
+                            <ul>
+                                <li>Post-filter eliminates 99% of candidates</li>
+                                <li>System keeps searching to find k valid results</li>
+                                <li><strong>Fix:</strong> Use pre-filtering or bitmap indexes</li>
+                            </ul>
+
+                            <h4>5. Memory Pressure</h4>
+                            <ul>
+                                <li>Index doesn't fit in RAM anymore (dataset grew)</li>
+                                <li>OS swapping to disk = 100-1000x slowdown</li>
+                                <li><strong>Fix:</strong> Add RAM, enable PQ compression, or add nodes</li>
+                            </ul>
+
+                            <h4>6. High Dimensional Embeddings</h4>
+                            <ul>
+                                <li>Switched from 384-dim to 1536-dim model</li>
+                                <li>4x distance computations = 4x latency</li>
+                                <li><strong>Fix:</strong> Use dimensionality reduction or accept trade-off</li>
+                            </ul>
+
+                            <h4>7. Network Issues</h4>
+                            <ul>
+                                <li>Cross-region queries (was same-region)</li>
+                                <li>Network saturation</li>
+                                <li><strong>Fix:</strong> Regional replicas, compression</li>
+                            </ul>
+
+                            <div class="info-box">
+                                <strong>Monitoring Checklist:</strong>
+                                <ul>
+                                    <li>✓ Query latency distribution (p50, p90, p99)</li>
+                                    <li>✓ Per-shard QPS and latency</li>
+                                    <li>✓ Memory usage per node</li>
+                                    <li>✓ CPU utilization</li>
+                                    <li>✓ Index build queue depth</li>
+                                    <li>✓ Metadata filter selectivity</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Q3: Metadata filters eliminate most vectors. How to optimize?</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Problem:</h4>
+                            <p>Query: "Find similar products WHERE category='Electronics' AND price < $50"</p>
+                            <p>Result: Only 0.1% of vectors match filter, but ANN searches entire index first.</p>
+
+                            <h4>Solution 1: Pre-filtering with Bitmap Indexes</h4>
+                            <pre><code>// Build bitmap indexes for each filter
+bitmap_electronics = [1,0,0,1,1,0,...]  // 1 = matches
+bitmap_price_under_50 = [0,1,0,1,0,0,...]
+
+// Combine using bitwise AND
+valid_vectors = bitmap_electronics & bitmap_price_under_50
+
+// Execute ANN search only on valid_vectors
+results = hnsw_search(query, valid_vectors)</code></pre>
+
+                            <h4>Solution 2: Multi-Index Architecture</h4>
+                            <ul>
+                                <li>Build separate HNSW indexes for each category</li>
+                                <li>Route query to appropriate index based on filters</li>
+                                <li>Smaller index = faster search</li>
+                                <li><strong>Trade-off:</strong> More memory, more indexes to maintain</li>
+                            </ul>
+
+                            <h4>Solution 3: Hybrid Inverted Index</h4>
+                            <pre><code>InvertedIndex:
+  category:Electronics → [doc_1, doc_5, doc_9, ...]
+  price:0-50 → [doc_2, doc_5, doc_11, ...]
+
+// Get candidates from inverted index
+candidates = InvertedIndex.get("category:Electronics")
+           ∩ InvertedIndex.get("price:0-50")
+
+// Vector search only on candidates
+results = vector_search(query, candidates)</code></pre>
+
+                            <h4>Solution 4: Partition by Filter Attribute</h4>
+                            <p>Physically partition vectors by most common filter (e.g., category):</p>
+                            <ul>
+                                <li>Shard 1: Electronics vectors</li>
+                                <li>Shard 2: Clothing vectors</li>
+                                <li>Shard 3: Books vectors</li>
+                            </ul>
+                            <p>Query routes only to relevant shard = search 1/nth of data.</p>
+
+                            <h4>Comparison:</h4>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Approach</th>
+                                        <th>Latency</th>
+                                        <th>Memory</th>
+                                        <th>Complexity</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Bitmap Pre-filter</td>
+                                        <td>+5ms</td>
+                                        <td>+2%</td>
+                                        <td>Low</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Multi-Index</td>
+                                        <td>-50%</td>
+                                        <td>+100%</td>
+                                        <td>High</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Inverted Index</td>
+                                        <td>+10ms</td>
+                                        <td>+10%</td>
+                                        <td>Medium</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Physical Partition</td>
+                                        <td>-70%</td>
+                                        <td>+0%</td>
+                                        <td>Medium</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <div class="success-box">
+                                <strong>Recommendation:</strong> Start with bitmap pre-filtering (easiest). If filters are highly predictable (e.g., always filtering by category), use physical partitioning for maximum performance.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="interview-questions">
+                <h2>13. Real Interview Questions (Progressive Difficulty)</h2>
+
+                <h3>BASIC LEVEL</h3>
+                <div class="collapsible active">
+                    <div class="collapsible-header">Click to expand Basic Questions (1-10)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol>
+                                <li>
+                                    <strong>What is an embedding?</strong><br>
+                                    A: Numerical vector representation of data (text/image/audio) that captures semantic meaning. Similar content produces similar vectors in the embedding space.
+                                </li>
+                                <li>
+                                    <strong>What is cosine similarity?</strong><br>
+                                    A: Measures angle between two vectors. Range: [-1, 1]. Commonly normalized to [0, 1]. Formula: sim = (A·B) / (||A|| ||B||). Ignores magnitude, focuses on direction.
+                                </li>
+                                <li>
+                                    <strong>Why not use SQL for semantic search?</strong><br>
+                                    A: SQL designed for exact matching and comparisons. No native support for high-dimensional vector operations. ANN search requires specialized indexes (HNSW, IVF) that RDBMS don't provide. Would require O(n) linear scan.
+                                </li>
+                                <li>
+                                    <strong>What's the difference between exact and approximate search?</strong><br>
+                                    A: Exact (brute force) checks all vectors, guarantees best results, O(n) time. Approximate uses indexes (HNSW, IVF), trades small accuracy loss (~1-5%) for massive speed gain (1000x+ faster), O(log n) time.
+                                </li>
+                                <li>
+                                    <strong>Name 3 popular vector databases.</strong><br>
+                                    A: Pinecone (managed), Qdrant (open-source, high performance), Weaviate (GraphQL, hybrid search), Milvus (scalable, FAISS-based), Chroma (simple, embedded).
+                                </li>
+                                <li>
+                                    <strong>What is dimensionality in vector embeddings?</strong><br>
+                                    A: Number of numerical values in the vector. Common: 384 (small models), 768 (BERT), 1536 (OpenAI). Higher dim = more expressive but slower search and more memory.
+                                </li>
+                                <li>
+                                    <strong>What's the purpose of indexing in vector DBs?</strong><br>
+                                    A: Avoid O(n) linear scans. Enable sub-linear search time. HNSW gives O(log n), IVF gives O(√n). Critical for billion-scale datasets where linear scan would take hours.
+                                </li>
+                                <li>
+                                    <strong>What is RAG?</strong><br>
+                                    A: Retrieval-Augmented Generation. Pattern where LLM queries vector DB to retrieve relevant context, then generates response using that context. Reduces hallucinations, adds real-time data.
+                                </li>
+                                <li>
+                                    <strong>How does vector search differ from keyword search?</strong><br>
+                                    A: Keyword = exact token matching (BM25, TF-IDF). Vector = semantic similarity (understands meaning). "car" vs "automobile" = different keywords, similar vectors.
+                                </li>
+                                <li>
+                                    <strong>What data types are commonly stored in vector DBs?</strong><br>
+                                    A: Text (documents, Q&A), Images (faces, products), Audio (music, speech), Code (functions, repos), Time-series (patterns), Multimodal (text+image).
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>INTERMEDIATE LEVEL</h3>
+                <div class="collapsible active">
+                    <div class="collapsible-header">Click to expand Intermediate Questions (11-30)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol start="11">
+                                <li>
+                                    <strong>Explain HNSW internals.</strong><br>
+                                    A: Hierarchical graph structure with multiple layers. Top layer: sparse long-range links for coarse navigation. Bottom layer: dense short-range links for precision. Search: greedy descent from top to bottom. Insert: connect to M nearest neighbors at each layer. Key params: M (connectivity), efConstruction (build quality), efSearch (query quality).
+                                </li>
+                                <li>
+                                    <strong>How does IVF reduce search time?</strong><br>
+                                    A: Partitions vectors into clusters using k-means. At query time, finds nearest cluster centroids (nprobe of them), searches only those clusters. Reduces from O(n) to O(n/nlist × nprobe). Trade-off: training cost, lower recall than HNSW.
+                                </li>
+                                <li>
+                                    <strong>Impact of vector dimensionality on latency?</strong><br>
+                                    A: Linear relationship. 768-dim takes ~4x longer than 192-dim. Each dimension adds one multiplication in distance calculation. Higher dim = more cache misses, more compute. But: higher dim usually = better accuracy.
+                                </li>
+                                <li>
+                                    <strong>How do you decide between HNSW and IVF?</strong><br>
+                                    A: HNSW for: dynamic updates, high recall needs, RAM available. IVF for: static datasets, GPU available, willing to trade recall for speed. Hybrid: IVF-PQ for compression + HNSW for accuracy.
+                                </li>
+                                <li>
+                                    <strong>How to perform filtering + vector search optimally?</strong><br>
+                                    A: Depends on filter selectivity. Selective (&lt;10% match): pre-filter with bitmaps. Broad (&gt;50% match): post-filter. Dynamic: adaptive approach checking filter selectivity at runtime.
+                                </li>
+                                <li>
+                                    <strong>What is Product Quantization?</strong><br>
+                                    A: Compression technique. Split vector into sub-vectors, replace each with nearest centroid ID. 768 floats (3KB) → 12 bytes (256x compression). Enables billion-scale in RAM. Trade-off: ~5-10% recall loss.
+                                </li>
+                                <li>
+                                    <strong>How do vector DBs handle updates?</strong><br>
+                                    A: Append to WAL + in-memory buffer. Background process rebuilds index segments. Some use tombstones for deletes (mark deleted, compact later). HNSW can handle incremental updates but expensive for bulk.
+                                </li>
+                                <li>
+                                    <strong>What is the curse of dimensionality?</strong><br>
+                                    A: In high dimensions, all points become equidistant. Distance metrics lose discriminative power. Nearest and farthest neighbors have similar distances. Requires more data for same quality. Mitigated by: good embeddings, dimensionality reduction.
+                                </li>
+                                <li>
+                                    <strong>Explain scatter-gather in distributed vector search.</strong><br>
+                                    A: Query coordinator sends request to all shards (scatter). Each shard returns top-k local results. Coordinator merges all results, re-ranks, returns global top-k (gather). Latency = slowest shard + merge time.
+                                </li>
+                                <li>
+                                    <strong>How to monitor vector DB health?</strong><br>
+                                    A: Metrics: Query latency (p50/p90/p99), Recall rate, Index build time, Memory usage, Cache hit rate, Shard balance, Failed queries, Metadata filter selectivity. Alerts on: p99 > 100ms, Recall < 90%, Memory > 80%.
+                                </li>
+                                <li>
+                                    <strong>What's the role of WAL in vector DBs?</strong><br>
+                                    A: Write-Ahead Log ensures durability. Writes hit WAL first (fast sequential write), then applied to index (slow). On crash: replay WAL to recover. Enables decoupling writes from index updates.
+                                </li>
+                                <li>
+                                    <strong>How do you tune HNSW for latency vs recall?</strong><br>
+                                    A: efSearch: higher = better recall, more latency (try 64-512). M: higher = better recall, more memory (try 16-48). efConstruction: affects build quality only (200-400). Balance: start 16/200/100, tune based on metrics.
+                                </li>
+                                <li>
+                                    <strong>What is vector drift and how to handle it?</strong><br>
+                                    A: Embedding model changes over time due to retraining. Old vectors become incompatible. Solutions: Version embeddings, Gradual migration, Maintain multiple indexes, Re-embed entire dataset (expensive).
+                                </li>
+                                <li>
+                                    <strong>How does batch search improve throughput?</strong><br>
+                                    A: Amortizes overhead (parsing, routing). Better cache locality. SIMD vectorization across queries. GPU utilization. Typical gain: 3-5x throughput. Trade-off: increased per-query latency.
+                                </li>
+                                <li>
+                                    <strong>What is re-ranking and when to use it?</strong><br>
+                                    A: Two-stage retrieval. Stage 1: Fast ANN for top-100 candidates. Stage 2: Expensive but accurate scoring (cross-encoder, exact distance). Use when: accuracy critical, can afford +10-50ms latency.
+                                </li>
+                                <li>
+                                    <strong>How to implement multi-tenancy in vector DBs?</strong><br>
+                                    A: Options: Metadata filter (tenant_id), Separate collections per tenant, Separate databases per tenant. Choice depends on: isolation needs, tenant count, dataset size. Metadata filter = simple but shared resources.
+                                </li>
+                                <li>
+                                    <strong>What's the difference between dense and sparse vectors?</strong><br>
+                                    A: Dense: all dimensions have values (BERT embeddings). Sparse: mostly zeros (BM25, SPLADE). Sparse = keyword-like, dense = semantic. Hybrid systems use both.
+                                </li>
+                                <li>
+                                    <strong>How do you debug slow queries?</strong><br>
+                                    A: Check: efSearch setting, Shard distribution, Metadata filter selectivity, Cache hit rate, Index freshness, Network latency, Concurrent load. Use query explain plans, trace logs.
+                                </li>
+                                <li>
+                                    <strong>What is the role of normalization in vector search?</strong><br>
+                                    A: For cosine similarity: vectors must be normalized (unit length). Converts cosine to dot product (faster). For L2: normalization optional but can improve results. Always normalize for consistent behavior.
+                                </li>
+                                <li>
+                                    <strong>How to ensure high availability in vector DBs?</strong><br>
+                                    A: Multi-AZ deployment, Replication (3x), Health checks, Automatic failover, Load balancing, Circuit breakers, Graceful degradation. Target: 99.9% uptime.
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>ADVANCED LEVEL</h3>
+                <div class="collapsible active">
+                    <div class="collapsible-header">Click to expand Advanced Questions (31-45)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol start="31">
+                                <li>
+                                    <strong>Design a billion-scale vector search system.</strong><br>
+                                    A: Architecture: Sharded across 100+ nodes, Vector-cluster-based partitioning, IVF-PQ compression (256x), 3x replication, S3 for persistence, Redis for query cache, Background index builders. Estimated: 1B × 768 × 4 bytes = 3TB raw → 12GB compressed. Latency: p99 < 50ms with 10K QPS.
+                                </li>
+                                <li>
+                                    <strong>Explain ANN search complexity of HNSW.</strong><br>
+                                    A: Expected: O(log n) for d-dimensional space. Why: each layer reduces search space by constant factor (similar to skip list). Worst case: O(n) if graph degenerates. Practical: M=16, 1B vectors ≈ 30-40 hops. Empirically proven sub-linear.
+                                </li>
+                                <li>
+                                    <strong>How does product quantization work in detail?</strong><br>
+                                    A: Training: Split vectors into m sub-vectors, Run k-means (k=256) on each sub-space. Encoding: Replace each sub-vector with nearest centroid ID (1 byte). Distance: Use pre-computed lookup tables (asymmetric distance). Result: Approximate distance in ~10% time with 256x compression.
+                                </li>
+                                <li>
+                                    <strong>What issues arise in multi-shard ANN search?</strong><br>
+                                    A: Imbalanced shards (hot spots), Scatter-gather latency (p99 = slowest shard), Global top-k selection (local top-k may miss global), Cross-shard similarity (sharding breaks locality), Rebalancing cost. Solutions: Consistent hashing, Load-aware routing, Over-retrieval then merge.
+                                </li>
+                                <li>
+                                    <strong>Explain write amplification in vector DBs.</strong><br>
+                                    A: One write triggers: WAL append, Buffer update, Index rebuild (touches M×layers neighbors), Compaction (rewrites segments), Replication (2+ copies). Amplification factor: 10-50x. Mitigation: Batch updates, Async index build, Tunable consistency.
+                                </li>
+                                <li>
+                                    <strong>How to support real-time updates with HNSW?</strong><br>
+                                    A: Challenge: HNSW inserts expensive (update M neighbors per layer). Solutions: Buffer recent writes in memory (separate brute-force index), Periodic merge with main index, Query searches both indexes, Return merged results. Trade-off: Slight recall decrease for fresh data.
+                                </li>
+                                <li>
+                                    <strong>Design WAL + checkpointing for vector DBs.</strong><br>
+                                    A: WAL: Append-only log of operations (insert/update/delete). Checkpoint: Periodic snapshot of index state to S3. Recovery: Load last checkpoint + replay WAL from that point. Optimization: Incremental checkpoints (only changed segments), Parallel WAL replay, Compaction to trim old WAL.
+                                </li>
+                                <li>
+                                    <strong>How to train domain-specific embeddings?</strong><br>
+                                    A: Start with pre-trained model (e.g., BERT), Fine-tune on domain data using contrastive learning (similar pairs close, dissimilar apart), Use hard negative mining, Validate using downstream task (e.g., retrieval accuracy), Iterate on architecture/data. Result: 10-30% improvement over generic embeddings.
+                                </li>
+                                <li>
+                                    <strong>Design hybrid retrieval: vector + keyword search.</strong><br>
+                                    A: Dual Index: HNSW for vectors, Inverted index for keywords. Scoring: Normalize both scores to [0,1], final = α×vector + (1-α)×keyword. Optimization: Early termination if one signal is very strong, Learned α per query type, Cache keyword scores. Implementation: Parallel execution, merge results.
+                                </li>
+                                <li>
+                                    <strong>Ensure consistency of vector index across replicas?</strong><br>
+                                    A: Raft consensus for write ordering, Deterministic index builds (same data → same index), Checksum validation, Periodic consistency checks (background), Quorum reads for critical queries. Challenge: HNSW builds may vary slightly (randomness in layer assignment). Solution: Seed deterministic builds.
+                                </li>
+                                <li>
+                                    <strong>Memory layout optimizations for SIMD vector search.</strong><br>
+                                    A: Align vectors to 16/32-byte boundaries (AVX2/AVX512), Transpose data layout (AoS → SoA), Prefetch next vector during computation, Use blocked computation (process 8 vectors at once), Minimize cache misses (locality-aware ordering). Result: 2-4x speedup with AVX2.
+                                </li>
+                                <li>
+                                    <strong>How to reduce "semantic drift" in embeddings over time?</strong><br>
+                                    A: Causes: Model updates, Data distribution shifts, Concept drift. Solutions: Versioned embeddings with migration path, A/B test new models before full rollout, Monitor cosine similarity distributions (detect drift), Periodic re-embedding (scheduled), Feedback loops (user interactions improve model).
+                                </li>
+                                <li>
+                                    <strong>Explain DiskANN and when to use it.</strong><br>
+                                    A: Microsoft's disk-based HNSW variant. Stores index on SSD, only active working set in RAM. Vamana algorithm optimizes for SSD access patterns. Use when: Dataset too large for RAM, Cost constraints, Access pattern allows caching. Trade-off: 2-5x slower than RAM-based.
+                                </li>
+                                <li>
+                                    <strong>How to handle concept drift in production RAG systems?</strong><br>
+                                    A: Monitor: Query success rate, Retrieval accuracy, User feedback. Detect: Statistical tests on embedding distributions. Mitigate: Retrain embeddings quarterly, Hybrid search to fall back on keywords, Human-in-the-loop for critical queries. Update: Blue-green deployment for model updates.
+                                </li>
+                                <li>
+                                    <strong>Design a cost-optimized vector DB for startup scale.</strong><br>
+                                    A: 10M vectors, 1K QPS, tight budget. Design: Single-node with HNSW, PQ8 compression (10M × 12 bytes = 120MB), r5.large (16GB, $100/month), CloudFront caching for popular queries, Async index updates (batch daily), S3 backups. Cost: $150/month total. Scale path defined.
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>EXPERT LEVEL</h3>
+                <div class="collapsible active">
+                    <div class="collapsible-header">Click to expand Expert Questions (46-50)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol start="46">
+                                <li>
+                                    <strong>Design a real-time embedding pipeline with <100ms end-to-end latency.</strong><br>
+                                    A: Architecture: Kafka ingestion → Streaming embedders (Flink/Spark) → Vector DB. Optimization: Model quantization (INT8), Batching (32-128), GPU inference (TensorRT), Result caching (Redis), Async index updates. Pipeline: Ingest (10ms) + Embed (30ms) + Write (20ms) + Index (async) + Query (40ms) = 100ms.
+                                </li>
+                                <li>
+                                    <strong>Implement efficient cross-encoder re-ranking at scale.</strong><br>
+                                    A: Challenge: Cross-encoders are slow (BERT-based). Solution: Two-stage: ANN retrieves top-100 (10ms), Batch cross-encoder on GPU (50ms for 100 pairs), Cache scores for popular queries. Optimization: Distilled cross-encoder (2x faster), Early exit (stop if score gap > threshold), Adaptive re-ranking (skip for simple queries).
+                                </li>
+                                <li>
+                                    <strong>Design vector DB with strong query isolation for multi-tenancy.</strong><br>
+                                    A: Dedicated resources per tenant: Separate HNSW indexes, Physical shard isolation, Resource quotas (CPU/memory/QPS), Separate replication groups. Monitoring: Per-tenant metrics, Noisy neighbor detection, Auto-scaling per tenant. Cost: Amortize shared infrastructure where possible (query router, storage).
+                                </li>
+                                <li>
+                                    <strong>Optimize vector search for extremely high dimensions (4096+).</strong><br>
+                                    A: Challenges: Poor index performance, Memory explosion, Distance metrics degrade. Solutions: PCA/SVD dimensionality reduction (4096 → 768), Locality-sensitive hashing (LSH) pre-filtering, Multi-codebook quantization, Product quantization with 64 sub-vectors, GPU acceleration for distance computation.
+                                </li>
+                                <li>
+                                    <strong>Design failure recovery for vector DB with minimal downtime.</strong><br>
+                                    A: Prevention: Multi-region replication, Health checks (5s interval), Circuit breakers. Detection: Raft heartbeats, Query success rate monitoring. Recovery: Auto-failover to replica (10s), WAL replay from last checkpoint, Background re-sync of failed node. Target: RPO < 1min, RTO < 30s. Testing: Chaos engineering monthly.
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="code-examples">
+                <h2>14. Code Examples</h2>
+
+                <h3>Example 1: Insert & Query with Qdrant (Python)</h3>
+                <pre><code><span class="keyword">from</span> qdrant_client <span class="keyword">import</span> QdrantClient
+<span class="keyword">from</span> sentence_transformers <span class="keyword">import</span> SentenceTransformer
+
+<span class="comment"># Initialize embedding model and client</span>
+model = SentenceTransformer(<span class="string">"all-MiniLM-L6-v2"</span>)
+client = QdrantClient(<span class="string">":memory:"</span>)
+
+<span class="comment"># Create collection</span>
+client.recreate_collection(
+    collection_name=<span class="string">"docs"</span>,
+    vectors_config={<span class="string">"size"</span>: <span class="number">384</span>, <span class="string">"distance"</span>: <span class="string">"Cosine"</span>}
+)
+
+<span class="comment"># Prepare documents</span>
+docs = [
+    <span class="string">"AI is revolutionizing healthcare"</span>,
+    <span class="string">"Vector databases enable semantic search"</span>,
+    <span class="string">"Kerala is known for beautiful beaches"</span>
+]
+
+<span class="comment"># Generate embeddings</span>
+vectors = model.encode(docs)
+
+<span class="comment"># Insert vectors with metadata</span>
+client.upsert(
+    collection_name=<span class="string">"docs"</span>,
+    points=[
+        {
+            <span class="string">"id"</span>: idx,
+            <span class="string">"vector"</span>: vec.tolist(),
+            <span class="string">"payload"</span>: {<span class="string">"text"</span>: docs[idx], <span class="string">"category"</span>: <span class="string">"general"</span>}
+        }
+        <span class="keyword">for</span> idx, vec <span class="keyword">in</span> enumerate(vectors)
+    ]
+)
+
+<span class="comment"># Query</span>
+query_vector = model.encode([<span class="string">"What is interesting about AI?"</span>])[<span class="number">0</span>]
+results = client.search(
+    collection_name=<span class="string">"docs"</span>,
+    query_vector=query_vector.tolist(),
+    limit=<span class="number">2</span>
+)
+
+<span class="keyword">for</span> result <span class="keyword">in</span> results:
+    <span class="function">print</span>(f<span class="string">"Score: {result.score:.4f}, Text: {result.payload['text']}"</span>)</code></pre>
+
+                <h3>Example 2: Hybrid Search with Metadata Filtering</h3>
+                <pre><code><span class="keyword">from</span> qdrant_client.models <span class="keyword">import</span> Filter, FieldCondition, MatchValue
+
+<span class="comment"># Query with metadata filter</span>
+results = client.search(
+    collection_name=<span class="string">"products"</span>,
+    query_vector=query_embedding,
+    query_filter=Filter(
+        must=[
+            FieldCondition(
+                key=<span class="string">"category"</span>,
+                match=MatchValue(value=<span class="string">"electronics"</span>)
+            ),
+            FieldCondition(
+                key=<span class="string">"price"</span>,
+                range={<span class="string">"lt"</span>: <span class="number">500</span>}
+            )
+        ]
+    ),
+    limit=<span class="number">10</span>
+)
+
+<span class="comment"># Hybrid scoring: combine vector + keyword</span>
+<span class="keyword">def</span> <span class="function">hybrid_score</span>(vector_score, keyword_score, alpha=<span class="number">0.7</span>):
+    <span class="keyword">return</span> alpha * vector_score + (<span class="number">1</span> - alpha) * keyword_score
+
+<span class="keyword">for</span> result <span class="keyword">in</span> results:
+    keyword_score = compute_bm25(query, result.payload[<span class="string">"text"</span>])
+    final_score = hybrid_score(result.score, keyword_score)
+    <span class="function">print</span>(f<span class="string">"Product: {result.payload['name']}, Score: {final_score:.4f}"</span>)</code></pre>
+
+                <h3>Example 3: Batch Processing with FAISS</h3>
+                <pre><code><span class="keyword">import</span> faiss
+<span class="keyword">import</span> numpy <span class="keyword">as</span> np
+
+<span class="comment"># Create HNSW index</span>
+dimension = <span class="number">768</span>
+index = faiss.IndexHNSWFlat(dimension, <span class="number">32</span>)  <span class="comment"># M=32</span>
+index.hnsw.efConstruction = <span class="number">200</span>
+index.hnsw.efSearch = <span class="number">100</span>
+
+<span class="comment"># Add vectors (normalized for cosine similarity)</span>
+vectors = np.random.random((1000000, dimension)).astype(<span class="string">'float32'</span>)
+faiss.normalize_L2(vectors)  <span class="comment"># Normalize for cosine</span>
+index.add(vectors)
+
+<span class="comment"># Batch search</span>
+query_vectors = np.random.random((<span class="number">100</span>, dimension)).astype(<span class="string">'float32'</span>)
+faiss.normalize_L2(query_vectors)
+
+k = <span class="number">10</span>  <span class="comment"># top-k results</span>
+distances, indices = index.search(query_vectors, k)
+
+<span class="comment"># Process results</span>
+<span class="keyword">for</span> i, (dists, idxs) <span class="keyword">in</span> enumerate(zip(distances, indices)):
+    <span class="function">print</span>(f<span class="string">"Query {i}: Top result at distance {dists[0]:.4f}"</span>)</code></pre>
+
+                <h3>Example 4: Real-time Updates Pattern</h3>
+                <pre><code><span class="keyword">import</span> asyncio
+<span class="keyword">from</span> collections <span class="keyword">import</span> deque
+
+<span class="keyword">class</span> <span class="function">VectorDBWithBuffer</span>:
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, batch_size=<span class="number">1000</span>, flush_interval=<span class="number">60</span>):
+        self.buffer = deque()
+        self.batch_size = batch_size
+        self.flush_interval = flush_interval
+        
+    <span class="keyword">async</span> <span class="keyword">def</span> <span class="function">insert</span>(self, vector_id, vector, metadata):
+        <span class="comment"># Add to buffer</span>
+        self.buffer.append({<span class="string">'id'</span>: vector_id, <span class="string">'vector'</span>: vector, <span class="string">'metadata'</span>: metadata})
+        
+        <span class="comment"># Flush if buffer full</span>
+        <span class="keyword">if</span> len(self.buffer) >= self.batch_size:
+            <span class="keyword">await</span> self._flush()
+    
+    <span class="keyword">async</span> <span class="keyword">def</span> <span class="function">_flush</span>(self):
+        <span class="keyword">if</span> <span class="keyword">not</span> self.buffer:
+            <span class="keyword">return</span>
+            
+        batch = list(self.buffer)
+        self.buffer.clear()
+        
+        <span class="comment"># Write to WAL (fast)</span>
+        <span class="keyword">await</span> self._write_wal(batch)
+        
+        <span class="comment"># Async index update</span>
+        asyncio.create_task(self._update_index(batch))
+    
+    <span class="keyword">async</span> <span class="keyword">def</span> <span class="function">search</span>(self, query_vector, k=<span class="number">10</span>):
+        <span class="comment"># Search main index</span>
+        main_results = <span class="keyword">await</span> self._search_main_index(query_vector, k)
+        
+        <span class="comment"># Search buffer (brute force on recent writes)</span>
+        buffer_results = self._search_buffer(query_vector, k)
+        
+        <span class="comment"># Merge and return top-k</span>
+        <span class="keyword">return</span> self._merge_results(main_results, buffer_results, k)</code></pre>
+            </section>
+
+            <section id="system-design">
+                <h2>15. System Design: Production RAG System</h2>
+
+                <div class="warning-box">
+                    <strong>Interview Expectation:</strong> Complete end-to-end design with numbers, trade-offs, and alternatives. This is a 45-60 minute whiteboard problem.
+                </div>
+
+                <h3>Requirements</h3>
+                <ul>
+                    <li><strong>Scale:</strong> 100M documents, 50K concurrent users</li>
+                    <li><strong>QPS:</strong> 10,000 queries/second peak</li>
+                    <li><strong>Latency:</strong> p99 < 2 seconds end-to-end (embedding + retrieval + LLM)</li>
+                    <li><strong>Accuracy:</strong> >90% retrieval precision@10</li>
+                    <li><strong>Updates:</strong> 10K document updates/hour</li>
+                    <li><strong>Budget:</strong> <$50K/month infrastructure</li>
+                </ul>
+
+                <h3>Architecture Components</h3>
+
+                <h4>1. Ingestion Pipeline</h4>
+                <pre><code>Documents → Kafka → Processing Workers → Vector DB
+                                ↓
+                        Chunking (512 tokens)
+                        Embedding (batch=32)
+                        Metadata extraction</code></pre>
+
+                <h4>2. Vector Database Layer</h4>
+                <ul>
+                    <li><strong>Index:</strong> HNSW with M=32, efConstruction=200</li>
+                    <li><strong>Compression:</strong> PQ8 (100M × 768 × 4 bytes = 307GB → 1.2GB)</li>
+                    <li><strong>Sharding:</strong> 20 shards × 3 replicas = 60 nodes</li>
+                    <li><strong>Instance:</strong> r5.xlarge (32GB RAM, 4 vCPU) @ $230/month</li>
+                    <li><strong>Cost:</strong> 60 × $230 = $13,800/month</li>
+                </ul>
+
+                <h4>3. Caching Layer (Redis)</h4>
+                <ul>
+                    <li><strong>Cache:</strong> Popular query embeddings + results</li>
+                    <li><strong>Hit rate target:</strong> 40% (reduces vector DB load by 40%)</li>
+                    <li><strong>TTL:</strong> 1 hour for results, 24 hours for embeddings</li>
+                    <li><strong>Instance:</strong> 2 × r6g.xlarge (26GB) @ $300/month</li>
+                    <li><strong>Cost:</strong> $600/month</li>
+                </ul>
+
+                <h4>4. Embedding Service</h4>
+                <ul>
+                    <li><strong>Model:</strong> text-embedding-ada-002 (1536-dim) or open-source alternative</li>
+                    <li><strong>Deployment:</strong> 10 × g4dn.xlarge (GPU) @ $526/month</li>
+                    <li><strong>Throughput:</strong> ~500 embeddings/sec per instance = 5K/sec total</li>
+                    <li><strong>Latency:</strong> 10-30ms per embedding</li>
+                    <li><strong>Cost:</strong> $5,260/month</li>
+                </ul>
+
+                <h4>5. Re-ranking Service</h4>
+                <ul>
+                    <li><strong>Model:</strong> Cross-encoder (ms-marco-MiniLM-L-12)</li>
+                    <li><strong>Input:</strong> Top-100 candidates from vector DB</li>
+                    <li><strong>Output:</strong> Re-ranked top-10</li>
+                    <li><strong>Latency:</strong> 20-50ms</li>
+                    <li><strong>Deployment:</strong> 5 × g4dn.xlarge @ $526/month</li>
+                    <li><strong>Cost:</strong> $2,630/month</li>
+                </ul>
+
+                <h4>6. LLM Inference</h4>
+                <ul>
+                    <li><strong>Model:</strong> Llama-3-8B or GPT-4 API</li>
+                    <li><strong>Context:</strong> Retrieved top-10 chunks + user query</li>
+                    <li><strong>Latency:</strong> 500-1500ms</li>
+                    <li><strong>Cost:</strong> $15,000/month (API calls)</li>
+                </ul>
+
+                <h4>7. Observability</h4>
+                <ul>
+                    <li><strong>Metrics:</strong> Prometheus + Grafana</li>
+                    <li><strong>Traces:</strong> Jaeger for distributed tracing</li>
+                    <li><strong>Logs:</strong> ELK stack</li>
+                    <li><strong>Alerts:</strong> PagerDuty integration</li>
+                    <li><strong>Cost:</strong> $2,000/month</li>
+                </ul>
+
+                <h3>Data Flow</h3>
+                <pre><code>User Query
+    ↓
+API Gateway (rate limiting, auth)
+    ↓
+Query Embedding Service (check cache first)
+    ↓
+Vector DB Search (top-100 candidates)
+    ↓
+Re-ranking Service (top-10 final)
+    ↓
+Context Assembly
+    ↓
+LLM Inference
+    ↓
+Response to User
+
+Total Latency Breakdown:
+- Embedding: 30ms
+- Vector Search: 50ms (p99)
+- Re-ranking: 40ms
+- LLM: 1200ms (p99)
+- Network/Overhead: 80ms
+Total: ~1400ms (within 2s SLA)</code></pre>
+
+                <h3>Scaling Strategies</h3>
+                <ol>
+                    <li><strong>Horizontal Scaling:</strong> Add more vector DB shards as dataset grows</li>
+                    <li><strong>Vertical Scaling:</strong> Upgrade to larger instances for embedding/LLM</li>
+                    <li><strong>Caching:</strong> Aggressive caching of popular queries (40% hit rate target)</li>
+                    <li><strong>Load Balancing:</strong> Geographic distribution (US-East, US-West, EU)</li>
+                    <li><strong>Auto-scaling:</strong> Based on QPS metrics (scale out at 70% CPU)</li>
+                </ol>
+
+                <h3>Cost Optimization</h3>
+                <ul>
+                    <li><strong>Spot Instances:</strong> Use for batch processing (50% cost reduction)</li>
+                    <li><strong>Reserved Instances:</strong> 1-year commit for vector DB nodes (30% discount)</li>
+                    <li><strong>Compression:</strong> PQ8 reduces vector DB cost by 80%</li>
+                    <li><strong>Smart Routing:</strong> Route simple queries to cheaper models</li>
+                </ul>
+
+                <h3>Monitoring & Alerts</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Threshold</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>p99 Latency</td>
+                            <td>> 2000ms</td>
+                            <td>Page on-call, investigate</td>
+                        </tr>
+                        <tr>
+                            <td>Error Rate</td>
+                            <td>> 1%</td>
+                            <td>Auto-retry, alert team</td>
+                        </tr>
+                        <tr>
+                            <td>Retrieval Precision</td>
+                            <td>< 85%</td>
+                            <td>Check embedding drift, retrain</td>
+                        </tr>
+                        <tr>
+                            <td>Cache Hit Rate</td>
+                            <td>< 30%</td>
+                            <td>Increase cache size, adjust TTL</td>
+                        </tr>
+                        <tr>
+                            <td>Vector DB Memory</td>
+                            <td>> 80%</td>
+                            <td>Add shards or enable compression</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Total Cost Estimate</h3>
+                <pre><code>Vector DB (60 nodes):        $13,800
+Embedding Service:            $5,260
+Re-ranking:                   $2,630
+LLM Inference:               $15,000
+Caching (Redis):                $600
+Observability:                $2,000
+Load Balancers:                 $500
+Data Transfer:                $1,000
+Miscellaneous:                $1,210
+─────────────────────────────────────
+TOTAL:                       $42,000/month
+
+(Under $50K budget ✓)</code></pre>
+            </section>
+
+            <section id="cheat-sheet">
+                <h2>16. Cheat Sheet</h2>
+
+                <div class="success-box">
+                    <h3>Quick Decision Matrix</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Scenario</th>
+                                <th>Recommended Choice</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Dataset < 1M vectors</td>
+                                <td>HNSW, no compression</td>
+                            </tr>
+                            <tr>
+                                <td>Dataset 1M-100M</td>
+                                <td>HNSW + optional PQ</td>
+                            </tr>
+                            <tr>
+                                <td>Dataset > 100M</td>
+                                <td>IVF-PQ or sharded HNSW</td>
+                            </tr>
+                            <tr>
+                                <td>Tight budget</td>
+                                <td>PQ compression, smaller dims</td>
+                            </tr>
+                            <tr>
+                                <td>Real-time updates</td>
+                                <td>HNSW with buffer</td>
+                            </tr>
+                            <tr>
+                                <td>Batch processing</td>
+                                <td>IVF, GPU acceleration</td>
+                            </tr>
+                            <tr>
+                                <td>Low latency (&lt;10ms)</td>
+                                <td>HNSW, aggressive caching</td>
+                            </tr>
+                            <tr>
+                                <td>High accuracy</td>
+                                <td>Higher efSearch, re-ranking</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>HNSW Tuning Guide</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Parameter</th>
+                            <th>Conservative</th>
+                            <th>Balanced</th>
+                            <th>Aggressive</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>M</strong></td>
+                            <td>16</td>
+                            <td>32</td>
+                            <td>48-64</td>
+                        </tr>
+                        <tr>
+                            <td><strong>efConstruction</strong></td>
+                            <td>100</td>
+                            <td>200</td>
+                            <td>400</td>
+                        </tr>
+                        <tr>
+                            <td><strong>efSearch</strong></td>
+                            <td>50</td>
+                            <td>100</td>
+                            <td>200-500</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Use Case</strong></td>
+                            <td>Fast builds, ok accuracy</td>
+                            <td>Production default</td>
+                            <td>Maximum accuracy</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Distance Metrics Quick Reference</h3>
+                <ul>
+                    <li><strong>Cosine:</strong> Text embeddings, normalized vectors</li>
+                    <li><strong>Dot Product:</strong> When magnitude matters, recommendation systems</li>
+                    <li><strong>Euclidean (L2):</strong> Image embeddings, spatial data</li>
+                    <li><strong>Manhattan (L1):</strong> High-dim sparse vectors, lower compute</li>
+                </ul>
+
+                <h3>Memory Estimation Formula</h3>
+                <pre><code>RAM = (num_vectors × dimensions × bytes_per_value × compression_factor) + index_overhead
+
+Example (no compression):
+100M vectors × 768 dims × 4 bytes × 1 + 1.5x overhead
+= 307GB × 2.5 = ~768GB RAM
+
+Example (with PQ8):
+100M × (768/64) × 1 byte × 1 + 1.5x overhead
+= 1.2GB × 2.5 = ~3GB RAM</code></pre>
+
+                <h3>Common Interview Gotchas</h3>
+                <ol>
+                    <li><strong>Don't forget normalization</strong> when using cosine similarity</li>
+                    <li><strong>HNSW builds are slow</strong> - plan for hours on 100M+ vectors</li>
+                    <li><strong>Metadata filtering can kill performance</strong> - use pre-filtering</li>
+                    <li><strong>Always consider compression</strong> for billion-scale</li>
+                    <li><strong>Replication != backups</strong> - need both</li>
+                    <li><strong>Eventual consistency is usually fine</strong> for RAG</li>
+                    <li><strong>Cross-encoders are slow</strong> - only for final re-ranking</li>
+                    <li><strong>Vector drift is real</strong> - monitor and retrain</li>
+                </ol>
+            </section>
+
+            <section id="personal-notes">
+                <h2>17. Personal Notes for Praveen</h2>
+
+                <div class="info-box">
+                    <h3>Your Competitive Advantages</h3>
+                    <ul>
+                        <li>✓ <strong>Senior Data Scientist:</strong> Deep ML background gives you edge in embedding model selection and optimization</li>
+                        <li>✓ <strong>Production ML Systems:</strong> You understand operational challenges that many candidates miss</li>
+                        <li>✓ <strong>RAG Platform Experience:</strong> Direct experience with LangChain, LangGraph, and RAG architectures</li>
+                        <li>✓ <strong>Event-Driven Architectures:</strong> Kafka/Pub-Sub knowledge maps perfectly to vector DB ingestion pipelines</li>
+                        <li>✓ <strong>System Design Strength:</strong> You can connect vector DBs to broader system architecture</li>
+                    </ul>
+                </div>
+
+                <div class="warning-box">
+                    <h3>Areas to Emphasize in Interviews</h3>
+                    <ol>
+                        <li>
+                            <strong>"Why HNSW is the default in production?"</strong><br>
+                            <em>Your answer should cover: O(log n) complexity, graph-based navigation, sub-ms latency, comparison with IVF, when to choose alternatives</em>
+                        </li>
+                        <li>
+                            <strong>"How does metadata filtering interact with ANN?"</strong><br>
+                            <em>Discuss bitmap indexes, pre vs post filtering, selectivity impact, hybrid approaches</em>
+                        </li>
+                        <li>
+                            <strong>"RAG system accuracy dropped - vector DB or embeddings?"</strong><br>
+                            <em>Systematic debugging: check retrieval precision, embedding drift, index staleness, query patterns, metadata filters</em>
+                        </li>
+                        <li>
+                            <strong>Connect to your experience:</strong><br>
+                            <em>"In our RAG platform, we chose HNSW over IVF because..."</em><br>
+                            <em>"When scaling to 50M docs, we hit memory limits and implemented..."</em>
+                        </li>
+                    </ol>
+                </div>
+
+                <h3>Mapping to Your Tech Stack</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Your Experience</th>
+                            <th>Vector DB Concept</th>
+                            <th>Interview Talking Point</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>LangChain Tools</td>
+                            <td>Vector retrievers</td>
+                            <td>"Implemented custom retriever with caching and re-ranking"</td>
+                        </tr>
+                        <tr>
+                            <td>Kafka pipelines</td>
+                            <td>Real-time indexing</td>
+                            <td>"Designed streaming ingestion with batching for efficiency"</td>
+                        </tr>
+                        <tr>
+                            <td>FastAPI services</td>
+                            <td>Query API design</td>
+                            <td>"Built low-latency API with async operations and caching"</td>
+                        </tr>
+                        <tr>
+                            <td>Redis caching</td>
+                            <td>Query result caching</td>
+                            <td>"Reduced p99 latency by 60% with intelligent caching strategy"</td>
+                        </tr>
+                        <tr>
+                            <td>Azure deployment</td>
+                            <td>Cloud-native scaling</td>
+                            <td>"Designed multi-region deployment with auto-scaling"</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Study Strategy for Next 2 Weeks</h3>
+                <ol>
+                    <li><strong>Week 1 - Fundamentals:</strong>
+                        <ul>
+                            <li>Deep dive HNSW internals (paper + implementation)</li>
+                            <li>Build toy HNSW from scratch (100 lines Python)</li>
+                            <li>Practice explaining to non-technical stakeholder</li>
+                            <li>Solve 10 design questions from this report</li>
+                        </ul>
+                    </li>
+                    <li><strong>Week 2 - System Design:</strong>
+                        <ul>
+                            <li>Design 5 end-to-end RAG systems (varying requirements)</li>
+                            <li>Calculate costs and capacity for each</li>
+                            <li>Practice whiteboarding with timer (45 min limit)</li>
+                            <li>Review your past RAG projects for interview stories</li>
+                        </ul>
+                    </li>
+                </ol>
+
+                <h3>Pre-Interview Checklist</h3>
+                <ul>
+                    <li>☐ Can explain HNSW in < 2 minutes</li>
+                    <li>☐ Know when to use HNSW vs IVF vs DiskANN</li>
+                    <li>☐ Can calculate memory requirements on the fly</li>
+                    <li>☐ Understand pre vs post filtering trade-offs</li>
+                    <li>☐ Can design billion-scale system with cost estimates</li>
+                    <li>☐ Have 3 concrete stories from past projects ready</li>
+                    <li>☐ Know current vector DB landscape (Pinecone, Qdrant, Weaviate, etc.)</li>
+                    <li>☐ Can articulate monitoring and observability strategy</li>
+                </ul>
+
+                <div class="success-box">
+                    <strong>Remember:</strong> Your experience with production ML systems, RAG platforms, and system architecture is rare. Most candidates only know theory. Use your practical experience to stand out. When asked theoretical questions, ground answers in real-world constraints (cost, latency, operations).
+                </div>
+            </section>
+
+            <section id="mcqs">
+                <h2>18. MCQ Quiz (50 Questions)</h2>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Questions 1-25 (Fundamentals & Intermediate)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol>
+                                <li>
+                                    <strong>What is the primary advantage of HNSW over brute force search?</strong><br>
+                                    A) Lower memory usage<br>
+                                    B) 100% recall guarantee<br>
+                                    C) O(log n) search complexity<br>
+                                    D) Simpler implementation<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>Which distance metric is rotation-invariant?</strong><br>
+                                    A) Euclidean (L2)<br>
+                                    B) Cosine similarity<br>
+                                    C) Manhattan (L1)<br>
+                                    D) Dot product<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Product Quantization achieves compression by:</strong><br>
+                                    A) Reducing vector dimensions<br>
+                                    B) Converting float32 to int8<br>
+                                    C) Replacing sub-vectors with centroid IDs<br>
+                                    D) Removing duplicate vectors<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>In a 100M vector dataset, which index is fastest for single queries?</strong><br>
+                                    A) Flat/Brute Force<br>
+                                    B) IVF with nprobe=1<br>
+                                    C) HNSW<br>
+                                    D) LSH<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>The "M" parameter in HNSW controls:</strong><br>
+                                    A) Number of layers<br>
+                                    B) Connections per node<br>
+                                    C) Search depth<br>
+                                    D) Cluster count<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>For cosine similarity, vectors must be:</strong><br>
+                                    A) Integer-valued<br>
+                                    B) Normalized to unit length<br>
+                                    C) Positive-valued<br>
+                                    D) Sparse<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Which approach is best for highly selective metadata filters?</strong><br>
+                                    A) Post-filtering<br>
+                                    B) Pre-filtering with bitmaps<br>
+                                    C) No filtering<br>
+                                    D) Random sampling<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>WAL in vector DBs primarily provides:</strong><br>
+                                    A) Faster queries<br>
+                                    B) Durability for writes<br>
+                                    C) Compression<br>
+                                    D) Replication<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Increasing efSearch in HNSW will:</strong><br>
+                                    A) Decrease latency, decrease recall<br>
+                                    B) Increase latency, increase recall<br>
+                                    C) Decrease memory usage<br>
+                                    D) Have no effect<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>The curse of dimensionality refers to:</strong><br>
+                                    A) Slow embedding generation<br>
+                                    B) Points becoming equidistant in high dimensions<br>
+                                    C) Increased storage costs<br>
+                                    D) GPU memory limits<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Which is NOT a common vector database?</strong><br>
+                                    A) Pinecone<br>
+                                    B) Qdrant<br>
+                                    C) MongoDB<br>
+                                    D) Weaviate<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>Scatter-gather in distributed search means:</strong><br>
+                                    A) Random shard selection<br>
+                                    B) Sequential shard querying<br>
+                                    C) Parallel query to all shards, then merge<br>
+                                    D) Load balancing<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>IVF requires a training phase to:</strong><br>
+                                    A) Build HNSW graphs<br>
+                                    B) Learn cluster centroids via k-means<br>
+                                    C) Normalize vectors<br>
+                                    D) Compress data<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>For RAG applications, which consistency model is typically sufficient?</strong><br>
+                                    A) Strong consistency<br>
+                                    B) Linearizability<br>
+                                    C) Eventual consistency<br>
+                                    D) ACID transactions<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>768-dim embedding at float32 uses how many bytes?</strong><br>
+                                    A) 768 bytes<br>
+                                    B) 1536 bytes<br>
+                                    C) 3072 bytes<br>
+                                    D) 6144 bytes<br>
+                                    <em>Answer: C (768 × 4 = 3072)</em>
+                                </li>
+                                <li>
+                                    <strong>Re-ranking is typically done using:</strong><br>
+                                    A) Faster ANN algorithm<br>
+                                    B) Cross-encoder model<br>
+                                    C) Clustering<br>
+                                    D) Random sampling<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Which shard strategy is best for vector search?</strong><br>
+                                    A) Hash-based<br>
+                                    B) Range-based<br>
+                                    C) Vector-cluster-based<br>
+                                    D) Random<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>Hybrid search combines:</strong><br>
+                                    A) Multiple embedding models<br>
+                                    B) Vector similarity + keyword matching<br>
+                                    C) HNSW + IVF<br>
+                                    D) Multiple distance metrics<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>DiskANN is optimized for:</strong><br>
+                                    A) In-memory workloads<br>
+                                    B) SSD-based storage<br>
+                                    C) Network transfer<br>
+                                    D) GPU processing<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Vector drift occurs when:</strong><br>
+                                    A) Vectors move in storage<br>
+                                    B) Embedding model changes over time<br>
+                                    C) Distance metrics change<br>
+                                    D) Shards rebalance<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>SIMD optimization in vector search improves:</strong><br>
+                                    A) Memory usage<br>
+                                    B) Distance computation speed<br>
+                                    C) Index build time<br>
+                                    D) Network latency<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Which has the highest recall for same latency budget?</strong><br>
+                                    A) IVF with nprobe=10<br>
+                                    B) HNSW with M=32<br>
+                                    C) Flat/Exact search<br>
+                                    D) LSH<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>Batch querying improves:</strong><br>
+                                    A) Individual query latency<br>
+                                    B) Overall throughput<br>
+                                    C) Index quality<br>
+                                    D) Memory efficiency<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Multi-tenancy is best achieved via:</strong><br>
+                                    A) Shared index with metadata filtering<br>
+                                    B) Separate collections per tenant<br>
+                                    C) Single global index<br>
+                                    D) Manual partitioning<br>
+                                    <em>Answer: B (for strong isolation)</em>
+                                </li>
+                                <li>
+                                    <strong>Quantization reduces storage by:</strong><br>
+                                    A) Removing duplicates<br>
+                                    B) Compressing to lower precision<br>
+                                    C) Deleting old vectors<br>
+                                    D) Increasing sparsity<br>
+                                    <em>Answer: B</em>
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Questions 26-50 (Advanced & Expert)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol start="26">
+                                <li>
+                                    <strong>Write amplification in vector DBs is caused by:</strong><br>
+                                    A) User making multiple writes<br>
+                                    B) Single write triggering index rebuilds and replication<br>
+                                    C) Network retries<br>
+                                    D) Cache invalidation<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>For 4096-dim vectors, best optimization is:</strong><br>
+                                    A) Increase M parameter<br>
+                                    B) PCA dimensionality reduction to 768<br>
+                                    C) Use more shards<br>
+                                    D) Switch to IVF<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>IVF search complexity is approximately:</strong><br>
+                                    A) O(log n)<br>
+                                    B) O(√n)<br>
+                                    C) O(n)<br>
+                                    D) O(1)<br>
+                                    <em>Answer: B (with proper nlist/nprobe settings)</em>
+                                </li>
+                                <li>
+                                    <strong>Asymmetric distance computation in PQ means:</strong><br>
+                                    A) Different metrics for different vectors<br>
+                                    B) Query vector not quantized, database vectors quantized<br>
+                                    C) Unequal shard sizes<br>
+                                    D) Different compression rates<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Raft consensus in vector DBs is used for:</strong><br>
+                                    A) Search optimization<br>
+                                    B) Write ordering and leader election<br>
+                                    C) Compression<br>
+                                    D) Query routing<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>For real-time updates with HNSW, best approach is:</strong><br>
+                                    A) Rebuild entire index on each insert<br>
+                                    B) Buffer + separate brute-force index for recent data<br>
+                                    C) Disable indexing<br>
+                                    D) Use IVF instead<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Cross-encoder models are slower than bi-encoders because:</strong><br>
+                                    A) Larger model size<br>
+                                    B) Process query+document jointly (no caching)<br>
+                                    C) More parameters<br>
+                                    D) GPU incompatible<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Hot shard problem is best solved by:</strong><br>
+                                    A) Adding more RAM<br>
+                                    B) Re-sharding with better distribution<br>
+                                    C) Increasing efSearch<br>
+                                    D) Caching all queries<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Vamana algorithm (DiskANN) optimizes for:</strong><br>
+                                    A) RAM efficiency<br>
+                                    B) SSD access patterns<br>
+                                    C) Network bandwidth<br>
+                                    D) GPU utilization<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Semantic drift is detected by:</strong><br>
+                                    A) Monitoring query latency<br>
+                                    B) Tracking embedding distribution shifts<br>
+                                    C) Checking disk usage<br>
+                                    D) Analyzing network traffic<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>100M vectors with PQ8 compression requires approximately:</strong><br>
+                                    A) 1.2 GB<br>
+                                    B) 12 GB<br>
+                                    C) 120 GB<br>
+                                    D) 300 GB<br>
+                                    <em>Answer: A (100M × 768/64 × 1 byte = 1.2GB)</em>
+                                </li>
+                                <li>
+                                    <strong>Locality-sensitive hashing (LSH) is primarily used for:</strong><br>
+                                    A) Encryption<br>
+                                    B) ANN pre-filtering<br>
+                                    C) Compression<br>
+                                    D) Replication<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Incremental index updates are easier with:</strong><br>
+                                    A) HNSW<br>
+                                    B) IVF (requires re-clustering)<br>
+                                    C) Both equally difficult<br>
+                                    D) Neither supports it<br>
+                                    <em>Answer: A</em>
+                                </li>
+                                <li>
+                                    <strong>For billion-scale with limited RAM, use:</strong><br>
+                                    A) Flat index<br>
+                                    B) HNSW without compression<br>
+                                    C) IVF-PQ or DiskANN<br>
+                                    D) Brute force with SSD<br>
+                                    <em>Answer: C</em>
+                                </li>
+                                <li>
+                                    <strong>Checkpoint + WAL recovery allows:</strong><br>
+                                    A) Faster queries<br>
+                                    B) Point-in-time recovery after crashes<br>
+                                    C) Compression<br>
+                                    D) Sharding<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>efConstruction affects:</strong><br>
+                                    A) Query latency only<br>
+                                    B) Index build quality and time<br>
+                                    C) Memory usage only<br>
+                                    D) Nothing (deprecated parameter)<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Query caching is most effective when:</strong><br>
+                                    A) All queries are unique<br>
+                                    B) High query repetition rate<br>
+                                    C) Dataset is small<br>
+                                    D) Using exact search<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Multi-codebook quantization improves upon PQ by:</strong><br>
+                                    A) Using multiple quantization schemes<br>
+                                    B) Compressing more aggressively<br>
+                                    C) Faster encoding<br>
+                                    D) Eliminating training<br>
+                                    <em>Answer: A</em>
+                                </li>
+                                <li>
+                                    <strong>Graph degeneracy in HNSW happens when:</strong><br>
+                                    A) M is too high<br>
+                                    B) Poor data distribution creates disconnected components<br>
+                                    C) efSearch is too low<br>
+                                    D) Using wrong distance metric<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>AVX2/AVX512 instructions accelerate:</strong><br>
+                                    A) Index building<br>
+                                    B) Distance computations (SIMD)<br>
+                                    C) Network I/O<br>
+                                    D) Disk writes<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>For cross-region replication, biggest challenge is:</strong><br>
+                                    A) Storage cost<br>
+                                    B) Network latency and bandwidth<br>
+                                    C) CPU usage<br>
+                                    D) Compression<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Hard negative mining in embedding training means:</strong><br>
+                                    A) Removing bad data<br>
+                                    B) Finding difficult dissimilar pairs for contrastive learning<br>
+                                    C) Clustering<br>
+                                    D) Data augmentation<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Metadata filter selectivity of 0.001 means:</strong><br>
+                                    A) 0.1% of vectors match<br>
+                                    B) Filter is very fast<br>
+                                    C) High recall<br>
+                                    D) Low memory usage<br>
+                                    <em>Answer: A</em>
+                                </li>
+                                <li>
+                                    <strong>Blue-green deployment for vector DB is useful for:</strong><br>
+                                    A) Faster queries<br>
+                                    B) Zero-downtime index updates<br>
+                                    C) Compression<br>
+                                    D) Monitoring<br>
+                                    <em>Answer: B</em>
+                                </li>
+                                <li>
+                                    <strong>Circuit breaker pattern prevents:</strong><br>
+                                    A) Data corruption<br>
+                                    B) Cascading failures when service is down<br>
+                                    C) Unauthorized access<br>
+                                    D) Slow queries<br>
+                                    <em>Answer: B</em>
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="exercises">
+                <h2>19. Hands-on Exercises</h2>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Exercise 1: Build Mini-HNSW (2-3 hours)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Objective:</h4>
+                            <p>Implement a simplified HNSW index from scratch in Python to understand the core algorithm.</p>
+                            
+                            <h4>Requirements:</h4>
+                            <ul>
+                                <li>Support 2-layer structure (for simplicity)</li>
+                                <li>Insert method that connects to M nearest neighbors</li>
+                                <li>Search method with greedy navigation</li>
+                                <li>Use Euclidean distance</li>
+                                <li>Test with 1000 random 128-dim vectors</li>
+                            </ul>
+
+                            <h4>Starter Code:</h4>
+                            <pre><code><span class="keyword">import</span> numpy <span class="keyword">as</span> np
+<span class="keyword">from</span> collections <span class="keyword">import</span> defaultdict
+
+<span class="keyword">class</span> <span class="function">MiniHNSW</span>:
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, M=16):
+        self.M = M  <span class="comment"># max connections per node</span>
+        self.layers = [defaultdict(set) <span class="keyword">for</span> _ <span class="keyword">in</span> range(<span class="number">2</span>)]
+        self.vectors = {}
+        self.entry_point = <span class="keyword">None</span>
+    
+    <span class="keyword">def</span> <span class="function">insert</span>(self, vector_id, vector):
+        <span class="comment"># TODO: Implement insertion logic</span>
+        <span class="comment"># 1. Find insertion layer</span>
+        <span class="comment"># 2. Search for nearest neighbors</span>
+        <span class="comment"># 3. Connect to M nearest neighbors</span>
+        <span class="keyword">pass</span>
+    
+    <span class="keyword">def</span> <span class="function">search</span>(self, query, k=10):
+        <span class="comment"># TODO: Implement greedy search</span>
+        <span class="comment"># 1. Start at entry point</span>
+        <span class="comment"># 2. Navigate from top layer to bottom</span>
+        <span class="comment"># 3. Return k nearest neighbors</span>
+        <span class="keyword">pass</span>
+
+<span class="comment"># Test your implementation</span>
+index = MiniHNSW(M=<span class="number">16</span>)
+<span class="comment"># Add 1000 vectors and measure recall vs brute force</span></code></pre>
+
+                            <h4>Success Criteria:</h4>
+                            <ul>
+                                <li>Achieve >90% recall@10 on test queries</li>
+                                <li>Search faster than brute force (>10x speedup)</li>
+                                <li>Handle 10,000 vectors without errors</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Exercise 2: RAG System Performance Tuning (3-4 hours)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Scenario:</h4>
+                            <p>You have a RAG system with 10M documents. Current p99 latency is 800ms, but SLA requires <400ms.</p>
+                            
+                            <h4>Tasks:</h4>
+                            <ol>
+                                <li>Profile current system:
+                                    <ul>
+                                        <li>Embedding generation: ?ms</li>
+                                        <li>Vector search: ?ms</li>
+                                        <li>Re-ranking: ?ms</li>
+                                        <li>LLM inference: ?ms</li>
+                                    </ul>
+                                </li>
+                                <li>Implement optimizations:
+                                    <ul>
+                                        <li>Add Redis caching for embeddings</li>
+                                        <li>Tune HNSW parameters (try 3 different configs)</li>
+                                        <li>Implement query batching</li>
+                                        <li>Add result caching</li>
+                                    </ul>
+                                </li>
+                                <li>Measure impact of each optimization</li>
+                                <li>Write a report with recommendations</li>
+                            </ol>
+
+                            <h4>Starter Code:</h4>
+                            <pre><code><span class="keyword">import</span> time
+<span class="keyword">from</span> qdrant_client <span class="keyword">import</span> QdrantClient
+
+<span class="keyword">def</span> <span class="function">profile_rag_pipeline</span>(query):
+    start = time.time()
+    
+    <span class="comment"># Step 1: Embedding</span>
+    embed_start = time.time()
+    embedding = get_embedding(query)
+    embed_time = time.time() - embed_start
+    
+    <span class="comment"># Step 2: Vector search</span>
+    search_start = time.time()
+    results = vector_db.search(embedding, k=<span class="number">100</span>)
+    search_time = time.time() - search_start
+    
+    <span class="comment"># Step 3: Re-ranking</span>
+    rerank_start = time.time()
+    top_k = rerank(query, results, k=<span class="number">10</span>)
+    rerank_time = time.time() - rerank_start
+    
+    <span class="comment"># Step 4: LLM</span>
+    llm_start = time.time()
+    response = llm.generate(query, top_k)
+    llm_time = time.time() - llm_start
+    
+    total_time = time.time() - start
+    
+    <span class="keyword">return</span> {
+        <span class="string">'embedding'</span>: embed_time,
+        <span class="string">'search'</span>: search_time,
+        <span class="string">'rerank'</span>: rerank_time,
+        <span class="string">'llm'</span>: llm_time,
+        <span class="string">'total'</span>: total_time
+    }</code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Exercise 3: Cost Optimization Challenge (2 hours)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Challenge:</h4>
+                            <p>Current system costs $60K/month. Reduce to $30K while maintaining performance.</p>
+                            
+                            <h4>Current Setup:</h4>
+                            <ul>
+                                <li>100M vectors, 768-dim, float32</li>
+                                <li>80 r5.2xlarge instances (64GB RAM each) @ $400/month = $32K</li>
+                                <li>LLM inference: $20K/month</li>
+                                <li>Other: $8K/month</li>
+                            </ul>
+
+                            <h4>Your Task:</h4>
+                            <ol>
+                                <li>Analyze current resource usage</li>
+                                <li>Propose 3 different optimization strategies</li>
+                                <li>Calculate cost and performance impact for each</li>
+                                <li>Choose best option and justify</li>
+                            </ol>
+
+                            <h4>Hints:</h4>
+                            <ul>
+                                <li>Consider PQ compression</li>
+                                <li>Reserved instances (30% discount)</li>
+                                <li>Spot instances for non-critical workloads</li>
+                                <li>Query caching</li>
+                                <li>Smaller embedding models</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Exercise 4: Debug Slow Query (1 hour)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Problem:</h4>
+                            <p>Specific query takes 500ms while most queries are <50ms.</p>
+                            
+                            <h4>Investigation Steps:</h4>
+                            <ol>
+                                <li>Add detailed timing to each stage</li>
+                                <li>Check if query hits specific shard</li>
+                                <li>Analyze metadata filter selectivity</li>
+                                <li>Compare with similar queries</li>
+                                <li>Propose and implement fix</li>
+                            </ol>
+
+                            <h4>Code Template:</h4>
+                            <pre><code><span class="keyword">def</span> <span class="function">debug_slow_query</span>(query, filters):
+    timings = {}
+    
+    <span class="comment"># Check filter selectivity</span>
+    total_docs = get_total_count()
+    matching_docs = get_count_with_filter(filters)
+    selectivity = matching_docs / total_docs
+    timings[<span class="string">'filter_selectivity'</span>] = selectivity
+    
+    <span class="comment"># Check shard distribution</span>
+    shard_hits = get_shard_distribution(query)
+    timings[<span class="string">'shard_hits'</span>] = shard_hits
+    
+    <span class="comment"># Measure each component</span>
+    <span class="comment"># ... add timing code</span>
+    
+    <span class="keyword">return</span> timings</code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapsible active">
+                    <div class="collapsible-header">Exercise 5: Design Billion-Scale System (3 hours)</div>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <h4>Requirements:</h4>
+                            <ul>
+                                <li>1 billion documents</li>
+                                <li>1536-dim embeddings (OpenAI ada-002)</li>
+                                <li>100K QPS peak</li>
+                                <li>p99 latency < 100ms</li>
+                                <li>Budget: $200K/month</li>
+                            </ul>
+
+                            <h4>Deliverables:</h4>
+                            <ol>
+                                <li>Architecture diagram (draw.io or similar)</li>
+                                <li>Component specifications (instances, configs)</li>
+                                <li>Capacity calculations (memory, CPU, network)</li>
+                                <li>Cost breakdown</li>
+                                <li>Scaling strategy</li>
+                                <li>Monitoring plan</li>
+                                <li>Disaster recovery approach</li>
+                            </ol>
+
+                            <h4>Questions to Answer:</h4>
+                            <ul>
+                                <li>How many shards?</li>
+                                <li>What index type and parameters?</li>
+                                <li>Compression strategy?</li>
+                                <li>Replication factor?</li>
+                                <li>Caching strategy?</li>
+                                <li>Update strategy?</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <footer>
+                <p>Created for Praveen - Senior Data Scientist preparing for FAANG AI/ML interviews</p>
+                <p>Last updated: November 2025 | <a href="#introduction">Back to Top ↑</a></p>
+            </footer>
+        </main>
+    </div>
+
+    <div class="scroll-top" id="scrollTop">↑</div>
+
+    <script>
+        // Progress bar
+        window.addEventListener('scroll', () => {
+            const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+            const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+            const scrolled = (winScroll / height) * 100;
+            document.getElementById('progressBar').style.width = scrolled + '%';
+            
+            // Show/hide scroll to top
+            const scrollTop = document.getElementById('scrollTop');
+            if (winScroll > 500) {
+                scrollTop.classList.add('visible');
+            } else {
+                scrollTop.classList.remove('visible');
+            }
+        });
+
+        // Scroll to top
+        document.getElementById('scrollTop').addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // Smooth scrolling for nav links
+        document.querySelectorAll('.nav-sidebar a').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                
+                // Update active state
+                document.querySelectorAll('.nav-sidebar a').forEach(a => a.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // Collapsible sections
+        document.querySelectorAll('.collapsible-header').forEach(header => {
+            header.addEventListener('click', function() {
+                this.parentElement.classList.toggle('active');
+            });
+        });
+
+        // Intersection Observer for nav active state
+        const observerOptions = {
+            root: null,
+            rootMargin: '-20% 0px -70% 0px',
+            threshold: 0
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const id = entry.target.getAttribute('id');
+                    document.querySelectorAll('.nav-sidebar a').forEach(a => {
+                        a.classList.remove('active');
+                        if (a.getAttribute('href') === `#${id}`) {
+                            a.classList.add('active');
+                        }
+                    });
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('section[id]').forEach(section => {
+            observer.observe(section);
+        });
+    </script>
+</body>
+</html>
